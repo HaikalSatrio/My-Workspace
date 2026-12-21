@@ -20,11 +20,11 @@ desktop.mjs ── server lokal, sesi proyek, operasi tim
         ├── harness.mjs       deteksi harness & CLI yang terpasang
         ├── catalog.mjs       katalog model, effort, skill
         ├── providers.mjs     lokasi CLI Codex, profil akun, konfigurasi API
-        ├── runtime.mjs       login akun, pemanggilan Codex sekali jalan (dipakai CLI Astra)
-        ├── engine.mjs        mesin Astra CLI (write manager, QA, reviewer, rilis)
+        ├── runtime.mjs       login akun, pemanggilan Codex sekali jalan (dipakai CLI Workspace)
+        ├── engine.mjs        mesin CLI Workspace (write manager, QA, reviewer, rilis)
         ├── store.mjs         penyimpanan sesi SQLite (Node `node:sqlite`)
         ├── release.mjs       publikasi branch/PR GitHub lewat `gh`
-        └── astra.mjs         antarmuka terminal Astra CLI
+        └── astra.mjs         antarmuka terminal CLI Workspace
 ```
 
 ## Modul utama
@@ -39,7 +39,7 @@ desktop.mjs ── server lokal, sesi proyek, operasi tim
 | `workspace.mjs` | `git()`, `hash()`, `assert()`, `rootOf()`, `verify()`, `Writer`, `restricted()`, `protectedFiles()`. |
 | `catalog.mjs` | Daftar model/effort/skill dari cache Codex lokal dan folder skill. |
 | `harness.mjs` | Deteksi Codex, OpenCode, Gemini CLI, Qwen Code, Claude Code (ACP/CLI), dan terminal lain yang terpasang. |
-| `engine.mjs` + `astra.mjs` | Mode CLI Astra: satu tujuan → kandidat perubahan → QA/review → PR. Tidak dipakai oleh antarmuka desktop. |
+| `engine.mjs` + `astra.mjs` | Mode CLI Workspace: satu tujuan → kandidat perubahan → QA/review → PR. Tidak dipakai oleh antarmuka desktop. |
 | `workspace.html` | Aplikasi web satu berkas (HTML + CSS + JS inline): kanvas kartu, tab Agents/Board/Memory, dialog pengaturan akun/agen, kotak bawah. |
 | `launcher/` | Sumber peluncur `Workspace.exe` (C# + PowerShell `build.ps1`), ikon, dan `startup.cjs`. |
 
@@ -51,7 +51,7 @@ Semua data runtime berada di `%LOCALAPPDATA%\Astra`:
 - `memory\<hash>\MEMORY.md` — shared memory proyek (bisa diganti lewat `memoryStore`).
 - `worktrees\<hash>\<agen>` — git worktree dan branch `workspace/<nama>-xxxx` tiap agen.
 - `agents\<hash>\<id>.md` — berkas instruksi yang ditulis untuk kartu terminal.
-- `factory\` — SQLite dan log sesi Astra CLI.
+- `factory\` — SQLite dan log sesi CLI Workspace.
 - `usage.json`, `profile-names.json`, `desktop-projects.json` — catatan token, nama tampilan akun, proyek terakhir.
 
 Tidak ada token atau rahasia yang sengaja disimpan di repositori.
@@ -72,5 +72,5 @@ Detail lengkap orkestrasi ada di [ORCHESTRATOR.md](ORCHESTRATOR.md).
 - Server hanya mendengarkan di `127.0.0.1`, memeriksa header `Origin` dan token sesi.
 - Worktree terpisah per agen; proyek asli tidak disentuh sampai pengguna memilih merge.
 - Codex berjalan dengan sandbox `workspace-write` tanpa akses jaringan; ACP menyetujui izin alat tetapi menolak path di luar worktree dan folder shared memory.
-- Berkas sensitif dan terkunci (`AGENTS.md`, `.github`, konfigurasi sensitif, lockfile) dilindungi dari penulisan oleh agen CLI Astra.
+- Berkas sensitif dan terkunci (`AGENTS.md`, `.github`, konfigurasi sensitif, lockfile) dilindungi dari penulisan oleh agen CLI Workspace.
 - Merge dibatalkan bila ada konflik atau perubahan lokal yang belum di-commit.

@@ -4,7 +4,7 @@ Semua perubahan penting proyek ini dicatat di berkas ini. Format mengikuti [Keep
 
 ## [1.0.0] - 2026-12-21
 
-Rilis publik pertama Workspace (AstraFactory): aplikasi desktop multi-agen untuk pemrograman.
+Rilis publik pertama Workspace: aplikasi desktop multi-agen untuk pemrograman.
 
 ### Ditambahkan
 
@@ -16,7 +16,7 @@ Rilis publik pertama Workspace (AstraFactory): aplikasi desktop multi-agen untuk
 - **Papan tugas**: bilah kemajuan, jumlah selesai/berjalan/antre/gagal, waktu dan aktivitas terakhir tiap tugas, tombol **Cancel** dan **Mark done**, daftar pertanyaan agen, log aktivitas orchestrator, pemberitahuan Coordinator, tombol **Ask coordinator for status**, serta pengarahan lewat kotak bawah saat tim berjalan.
 - **Protokol `ASK:` dan `DONE`**: agen terstruktur mengajukan pertanyaan lewat baris `ASK:`, kartu CLI menandai selesai lewat baris `DONE <kunci>` di shared memory.
 - **Multi-akun dan fallback**: beberapa akun ChatGPT/Codex dan Claude, perpindahan akun/model saat kuota habis, serta penugasan ulang pekerja bila penyedia gagal saat cabang masih bersih.
-- **Mode CLI Astra** (`astra.mjs`): alur satu tujuan → kandidat perubahan → QA → review independen → PR GitHub, dengan dukungan pemeriksaan `node`/`docker` dan cadangan API berbayar yang memerlukan persetujuan sekali pakai.
+- **Mode CLI Workspace** (`astra.mjs`): alur satu tujuan → kandidat perubahan → QA → review independen → PR GitHub, dengan dukungan pemeriksaan `node`/`docker` dan cadangan API berbayar yang memerlukan persetujuan sekali pakai.
 - **Launcher Windows** (`Workspace.exe`), ikon, dan `Mulai Workspace.cmd`.
 - **Dokumentasi**: README, `docs/ARCHITECTURE.md`, `docs/ORCHESTRATOR.md`, `docs/DEVELOPMENT.md`, serta lisensi Apache License 2.0.
 

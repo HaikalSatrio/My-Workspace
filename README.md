@@ -1,4 +1,4 @@
-# Workspace · AstraFactory
+# Workspace
 
 Aplikasi desktop Windows untuk pemrograman multi-agen: satu tujuan dikirim ke **Coordinator**, dipecah menjadi tugas di papan, lalu dikerjakan paralel oleh agen Codex, harness ACP (OpenCode, Gemini CLI, Qwen Code, Claude Code ACP), dan kartu terminal CLI asli. Setiap agen bekerja di git worktree sendiri, berbagi catatan di `MEMORY.md`, dan hasilnya digabung hanya saat kamu memilih **Merge**.
 
@@ -11,11 +11,21 @@ Dokumentasi lain:
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — pengembangan, pengujian, build peluncur, rilis
 - [NOTICE](NOTICE) — atribusi komponen pihak ketiga
 
+## Tangkapan layar
+
+Papan tugas dengan koordinator aktif, progres per tugas, pertanyaan agen dan log orchestrator:
+
+![Board Workspace](docs/screenshots/board.png)
+
+Kanvas agen: Coordinator, planner OpenCode, frontend Claude Code, backend Codex dan QA:
+
+![Agents Workspace](docs/screenshots/agents.png)
+
 ## Workspace Desktop · Windows
 
 Antarmuka memakai bahasa Inggris. Teks yang kamu ketik tidak diterjemahkan, dan agen menjawab dalam bahasa yang kamu pakai.
 
-Ekstrak seluruh ZIP, buka folder AstraFactory, lalu klik dua kali **Workspace.exe** (atau **Mulai Workspace.cmd**). Workspace.exe dapat disematkan ke taskbar atau Start, dan folder proyek bisa diseret ke ikonnya. Biarkan exe tetap di folder aplikasi karena ia menjalankan desktop.mjs dengan Node.js yang terpasang. Bila gagal dimulai, pesan kesalahan tampil dan log kesalahan Node.js tersimpan terpisah di %LOCALAPPDATA%\Astra\workspace-*.log. Untuk membuat ulang exe jalankan `powershell -File launcher\build.ps1`. Workspace membutuhkan Node.js 24, Git, Microsoft Edge dan Codex CLI. Untuk langsung membuka proyek, seret folder Git ke peluncur. Jika Edge tidak terdeteksi, peluncur mencoba browser bawaan. Astra.cmd tetap tersedia untuk pengguna CLI.
+Ekstrak seluruh ZIP, buka folder aplikasi, lalu klik dua kali **Workspace.exe** (atau **Mulai Workspace.cmd**). Workspace.exe dapat disematkan ke taskbar atau Start, dan folder proyek bisa diseret ke ikonnya. Biarkan exe tetap di folder aplikasi karena ia menjalankan desktop.mjs dengan Node.js yang terpasang. Bila gagal dimulai, pesan kesalahan tampil dan log kesalahan Node.js tersimpan terpisah di %LOCALAPPDATA%\Astra\workspace-*.log. Untuk membuat ulang exe jalankan `powershell -File launcher\build.ps1`. Workspace membutuhkan Node.js 24, Git, Microsoft Edge dan Codex CLI. Untuk langsung membuka proyek, seret folder Git ke peluncur. Jika Edge tidak terdeteksi, peluncur mencoba browser bawaan. Astra.cmd tetap tersedia untuk pengguna CLI.
 
 ## Satu tim lintas penyedia
 
@@ -78,7 +88,7 @@ Kartu bawaan adalah CLI aslinya, masing-masing dengan logonya: **Codex**, **Clau
 - Harness ACP tidak punya sandbox Codex. Workspace menyetujui izin alat secara otomatis, tetapi menolak alat yang menyentuh path di luar worktree agen dan folder shared memory. Mode `plan` digunakan saat merencanakan dan merangkum tugas tim.
 - **Kartu terminal**: tombol terminal di kanan atas menambah terminal sungguhan (PTY) untuk PowerShell, CMD, WSL, Codex CLI, OpenCode, CLI agen lain yang terpasang, atau perintah kustom. Ketik langsung di kartu, atau kirim dari kotak bawah dengan memilih terminal sebagai target. Terminal berjalan di worktree-nya sendiri, jadi perubahannya bisa dilihat dan digabung seperti agen lain. Lokasi shared memory diberikan lewat variabel `WORKSPACE_MEMORY`, dan instruksi tim diberikan ke Codex CLI, OpenCode dan Claude Code.
 - **Kanvas bebas**: seret judul kartu untuk memindahkannya ke mana saja (kartu boleh bertumpuk; yang diklik naik ke depan). Tarik sisi atau sudut mana pun untuk mengubah ukuran. Kartu menempel otomatis ke tepi kartu lain dan tepi kanvas; tahan Alt untuk menaruhnya tanpa magnet. Klik dua kali judul untuk memaksimalkan. Kanvas bisa digulir bila kartu melewati layar. Posisi tersimpan per proyek. Tombol kisi menyusun ulang kartu dengan 1–4 kolom, dan tombol putar mengembalikan susunan bawaan.
-- Kartu terminal butuh paket npm `@lydell/node-pty` dan `@xterm/xterm` (sudah ada di `node_modules`). Bila folder aplikasi disalin tanpa node_modules, jalankan `npm install` di folder AstraFactory.
+- Kartu terminal butuh paket npm `@lydell/node-pty` dan `@xterm/xterm` (sudah ada di `node_modules`). Bila folder aplikasi disalin tanpa node_modules, jalankan `npm install` di folder aplikasi.
 
 ## Akun, token dan limit
 
@@ -96,14 +106,14 @@ Data sesi tidak dienkripsi. Proyek dan prompt yang dikirim ke model dapat mengan
 
 ## Pengujian tanpa model
 
-Dari folder AstraFactory jalankan `node --test tests/*.test.mjs`. Tes memakai repositori sementara, Codex tiruan dan remote Git lokal. Uji ini tidak memublikasikan kode ke GitHub.
+Dari folder aplikasi jalankan `node --test tests/*.test.mjs`. Tes memakai repositori sementara, Codex tiruan dan remote Git lokal. Uji ini tidak memublikasikan kode ke GitHub.
 
 ---
 
 
-# Panduan CLI Astra AI Factory
+# Panduan CLI Workspace
 
-Astra menjalankan beberapa agen Codex dari satu terminal Windows. Satu instruksi menghasilkan satu kandidat perubahan dan, jika GitHub diaktifkan untuk proyek tersebut, satu pull request. Pengguna memutuskan merge.
+CLI Workspace menjalankan beberapa agen Codex dari satu terminal Windows. Satu instruksi menghasilkan satu kandidat perubahan dan, jika GitHub diaktifkan untuk proyek tersebut, satu pull request. Pengguna memutuskan merge.
 
 ## Mulai dalam satu menit
 
@@ -123,11 +133,11 @@ Gunakan /login default bila profil utama belum masuk. Buka proyek yang memiliki 
 
 ## Apa yang terjadi pada kode
 
-1. Astra membaca HEAD, perubahan staging, perubahan lokal dan berkas baru. Satu folder shared dibuat dari berkas terlacak di HEAD. Seluruh agen satu tugas menggunakan folder ini. Folder asli dan index pengguna tidak dipakai untuk menyunting kode.
+1. CLI Workspace membaca HEAD, perubahan staging, perubahan lokal dan berkas baru. Satu folder shared dibuat dari berkas terlacak di HEAD. Seluruh agen satu tugas menggunakan folder ini. Folder asli dan index pengguna tidak dipakai untuk menyunting kode.
 2. Manajer memilih peran dan mengatur dependensi. Peran yang tersedia mencakup Frontend, Backend, Data, QA, Architecture, Docs dan Engineering. Slot membatasi jumlah pekerjaan paralel. Tugas yang menyentuh berkas sama diurutkan. Satu agen juga dapat menjalankan beberapa tugas bergiliran.
 3. Codex diminta bekerja read-only dan menyerahkan usulan perubahan terstruktur. Write Manager memeriksa penugasan, izin, versi, kepemilikan dan status pembekuan. File lama yang dihapus atau diubah oleh pengguna dilindungi, termasuk berkas yang sudah di-stage. Untuk konflik, selesaikan sendiri di repo asal dan mulai tugas baru dari revisi yang sesuai.
 4. QA menjalankan pemeriksaan terdaftar di salinan bersih terpisah. Reviewer memakai proses baru. Jika gagal, agen pemilik mendapat dua upaya, senior dua dan kepala divisi satu. Masalah identik tanpa perubahan dapat naik tingkat lebih awal. /resolve ID arahan membuka kembali tugas setelah keputusan pengguna.
-5. Saat status ready, gunakan /diff untuk daftar perubahan, /diff nama/file untuk isi hasil, dan /notes untuk laporan. /status menampilkan jalur folder kerja. Untuk memeriksa hasil lokal buka folder tersebut tanpa mengeditnya. Astra tidak menyalin perubahan ke direktori asli secara otomatis. Hasil dapat dipublikasikan lewat /publish.
+5. Saat status ready, gunakan /diff untuk daftar perubahan, /diff nama/file untuk isi hasil, dan /notes untuk laporan. /status menampilkan jalur folder kerja. Untuk memeriksa hasil lokal buka folder tersebut tanpa mengeditnya. CLI Workspace tidak menyalin perubahan ke direktori asli secara otomatis. Hasil dapat dipublikasikan lewat /publish.
 6. Untuk pekerjaan berikutnya, mulai dari HEAD yang sudah diperbarui. Setiap prompt baru adalah permintaan mandiri. Jika tugas sebelumnya tertunda, /resume melanjutkannya atau gunakan !new diikuti spasi dan permintaan baru.
 
 ## Tim dan biaya
@@ -139,7 +149,7 @@ Gunakan /login default bila profil utama belum masuk. Buka proyek yang memiliki 
 
 Nama profil tambahan dimulai huruf kecil dan boleh berisi huruf kecil, angka, tanda hubung atau garis bawah. Gunakan hanya profil yang diizinkan mengakses seluruh materi proyek. Daftar di atas memberi dua slot kepada default dan satu kepada studio. /agents 3 memberi tiga slot pada profil pertama. Satu sampai delapan slot didukung. Jumlah tugas nyata ditentukan oleh manajer. Agen dalam satu akun berbagi kuota. Token cache termasuk dalam token masuk.
 
-Jika proses gagal, Astra bisa menugaskan ulang ke profil berwenang dalam tim. Jika tak ada profil yang siap, tugas disimpan. /pause menghentikan permintaan model aktif, /resume memeriksa checkpoint lalu melanjutkan. Tahap Git dan operasi berkas sinkron diselesaikan terlebih dahulu. /list menampilkan sesi, /open ID membukanya. Jangan mengubah isi direktori kerja Astra selama proses.
+Jika proses gagal, CLI Workspace bisa menugaskan ulang ke profil berwenang dalam tim. Jika tak ada profil yang siap, tugas disimpan. /pause menghentikan permintaan model aktif, /resume memeriksa checkpoint lalu melanjutkan. Tahap Git dan operasi berkas sinkron diselesaikan terlebih dahulu. /list menampilkan sesi, /open ID membukanya. Jangan mengubah isi direktori kerja CLI Workspace selama proses.
 
 Untuk cadangan berbayar, set ASTRA_MODEL dan ASTRA_KEY dalam lingkungan proses sebelum membuka aplikasi. ASTRA_URL opsional, bawaan https://api.openai.com/v1. Saat semua profil gagal, /api menampilkan informasi permintaan. /api setuju memberi izin sekali untuk tugas terkait jika ChatGPT masih gagal. Konteks dapat mencakup kode dan hasil tes. API hanya mendapat konteks teks terbatas. Izin tidak disimpan ke sesi.
 
@@ -151,22 +161,22 @@ Untuk perintah lain, gunakan image Docker tepercaya yang memiliki sh, cp, runtim
 
     /check docker image-proyek:1 sh ci/verify.sh
 
-Astra tidak menebak perintah build, lint atau tes. Daftarkan semua pemeriksaan yang diwajibkan proyek. Perintah dipisahkan berdasarkan spasi tanpa ekspansi shell oleh Astra.
+CLI Workspace tidak menebak perintah build, lint atau tes. Daftarkan semua pemeriksaan yang diwajibkan proyek. Perintah dipisahkan berdasarkan spasi tanpa ekspansi shell oleh CLI Workspace.
 
 ## GitHub
 
     /github login
     /github on main
 
-Pilih branch tujuan yang sesuai atau gunakan /github on untuk branch default. Pastikan akun GitHub punya akses membuat branch dan PR serta Git dapat melakukan push ke origin. Astra mendukung satu origin github.com melalui HTTPS atau SSH. HEAD awal harus sama dengan ujung branch tujuan. Perintah /github on mengaktifkan publikasi otomatis untuk tugas berikutnya pada proyek ini. /github off menonaktifkannya. Konfigurasi disimpan per repositori.
+Pilih branch tujuan yang sesuai atau gunakan /github on untuk branch default. Pastikan akun GitHub punya akses membuat branch dan PR serta Git dapat melakukan push ke origin. CLI Workspace mendukung satu origin github.com melalui HTTPS atau SSH. HEAD awal harus sama dengan ujung branch tujuan. Perintah /github on mengaktifkan publikasi otomatis untuk tugas berikutnya pada proyek ini. /github off menonaktifkannya. Konfigurasi disimpan per repositori.
 
-Astra memakai indeks Git sementara dan commit-tree. Hook commit lokal tidak dijalankan. Proyek yang mensyaratkan hook tambahan perlu menjalankan pemeriksaan setara dalam proses QA. Pastikan aturan repository, identitas Git dan izin publikasi sesuai sebelum mengaktifkannya. Push menargetkan branch fitur baru dan tidak memakai force. Astra tidak melakukan merge otomatis.
+CLI Workspace memakai indeks Git sementara dan commit-tree. Hook commit lokal tidak dijalankan. Proyek yang mensyaratkan hook tambahan perlu menjalankan pemeriksaan setara dalam proses QA. Pastikan aturan repository, identitas Git dan izin publikasi sesuai sebelum mengaktifkannya. Push menargetkan branch fitur baru dan tidak memakai force. CLI Workspace tidak melakukan merge otomatis.
 
 Jika push terputus, /resume memeriksa commit remote dan PR yang sudah ada. Jika pembuatan PR belum terkonfirmasi, teliti status di GitHub sebelum /retry-pr. Gunakan /ci untuk melihat hasil pemeriksaan GitHub, status review dan URL. Hasil pemeriksaan lokal dan CI GitHub terpisah.
 
 ## Data lokal dan batasan
 
-Folder %LOCALAPPDATA%\Astra\factory berisi SQLite, log, prompt, salinan kode dan keluaran tes yang tidak dienkripsi. Folder dapat membesar selama pemakaian. Profil tambahan ada di %LOCALAPPDATA%\Astra\profiles dan login dikelola Codex. Jangan membagikan kedua direktori. Satu terminal Astra boleh mengendalikan satu proyek pada satu waktu.
+Folder %LOCALAPPDATA%\Astra\factory berisi SQLite, log, prompt, salinan kode dan keluaran tes yang tidak dienkripsi. Folder dapat membesar selama pemakaian. Profil tambahan ada di %LOCALAPPDATA%\Astra\profiles dan login dikelola Codex. Jangan membagikan kedua direktori. Satu terminal CLI Workspace boleh mengendalikan satu proyek pada satu waktu.
 
 Versi ini menargetkan proyek teks kecil hingga menengah. Batas pembacaan objek Git satu revisi 128 MiB. Tautan simbolik, submodule, file biner untuk diedit, dan jalur ambigu tidak didukung. Maksimal 30 tugas dan 32 usulan berkas per respons. Isi usulan per berkas dibatasi kurang dari 512.000 byte. Konteks yang besar dapat melebihi kemampuan model. Instruksi AGENTS.md, .github, konfigurasi sensitif tertentu dan file kunci dilindungi dari penulisan. Hindari menyimpan rahasia dalam berkas terlacak. Periksa diff dan hasil CI sebelum merge.
 

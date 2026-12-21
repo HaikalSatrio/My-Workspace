@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Astra AI Factory
+title Workspace CLI
 chcp 65001 >nul
 set "PATH=%~dp0github\bin;%PATH%"
 where node >nul 2>&1 || (echo Instal Node.js 24 dahulu. & pause & exit /b 1)

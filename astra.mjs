@@ -42,7 +42,7 @@ let store, repo, r, conf, active, controller, approval
 function header() {
   console.log(
     '\n ' +
-      color(96, '›_ Astra Factory') +
+      color(96, '›_ Workspace CLI') +
       '   ' +
       color(90, repo || 'Pilih folder Git dengan /cd'),
   )

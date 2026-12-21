@@ -78,7 +78,7 @@ Menghasilkan `Workspace.exe` di folder aplikasi. `Workspace.exe` menjalankan `de
 ├── workspace.mjs        utilitas Git/berkas
 ├── acp.mjs / codex.mjs  adapter harness
 ├── harness.mjs / catalog.mjs / providers.mjs / runtime.mjs
-├── engine.mjs / store.mjs / release.mjs / astra.mjs   (Astra CLI)
+├── engine.mjs / store.mjs / release.mjs / astra.mjs   (CLI Workspace)
 ├── launcher/            sumber Workspace.exe
 ├── github/              gh.exe bawaan + lisensi MIT
 ├── docs/                dokumentasi
