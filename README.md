@@ -13,13 +13,13 @@ Dokumentasi lain:
 
 ## Tangkapan layar
 
-Papan tugas dengan koordinator aktif, progres per tugas, pertanyaan agen dan log orchestrator:
+Papan tugas dengan 3/3 tugas selesai, ringkasan koordinator, dan laporan tiap tugas. Nama proyek disamarkan:
 
-![Board Workspace](docs/screenshots/board.png)
+![Board Workspace](docs/screenshots/board.png?v=2)
 
-Kanvas agen: Coordinator, planner OpenCode, frontend Claude Code, backend Codex dan QA:
+Kanvas agen dengan delapan agen — Coordinator, QA, planner dan OpenCode, Frontend Claude Code, backend dan Codex, serta Command Prompt. Nama proyek disamarkan:
 
-![Agents Workspace](docs/screenshots/agents.png)
+![Agents Workspace](docs/screenshots/agents.png?v=2)
 
 ## Workspace Desktop · Windows
 
