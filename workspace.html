@@ -1,0 +1,2712 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Workspace</title>
+  <link rel="stylesheet" href="/vendor/xterm.css" />
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-fit.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      scrollbar-width: none !important;
+    }
+    *::-webkit-scrollbar {
+      display: none;
+    }
+    :root {
+      --bg: #09090a;
+      --panel: #0f0f11;
+      --line: #2a2a2e;
+      --line2: #36363b;
+      --text: #ececef;
+      --muted: #9a9aa3;
+      --faint: #6f6f78;
+      --a: #90dfd3;
+      --a2: #0d2220;
+      --green: #7cde9c;
+      --warm: #e2b977;
+      --hot: #f0866f;
+      --mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 'Segoe UI', system-ui, sans-serif;
+      height: 100dvh;
+      padding: 0 12px 12px;
+      display: flex;
+      flex-direction: column;
+      --side: clamp(230px, 16vw, 300px);
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      background: none;
+      border: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: 7px;
+      padding: 6px;
+    }
+    button:hover {
+      background: #26262a;
+      color: #fff;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 1px solid var(--a);
+      outline-offset: 1px;
+    }
+    svg {
+      width: 17px;
+      height: 17px;
+      flex: none;
+      stroke: currentColor;
+      stroke-width: 1.65;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .muted {
+      color: var(--faint);
+      font-size: 12px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    header {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      position: relative;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 650;
+      font-size: 18px;
+      letter-spacing: -0.4px;
+      width: calc(var(--side) - 6px);
+    }
+    .brand .logo {
+      width: 26px;
+      height: 26px;
+      color: var(--a);
+      stroke-width: 2.6;
+    }
+    .brand button {
+      margin-left: auto;
+      color: var(--muted);
+    }
+    nav {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 2px;
+      background: #141416;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    nav button {
+      padding: 5px 16px;
+      color: #b0b0b7;
+      font-weight: 500;
+    }
+    nav button.on {
+      background: #2e2e31;
+      color: #fff;
+      font-weight: 600;
+    }
+    nav b {
+      font-size: 11px;
+      background: #2c3c39;
+      color: var(--a);
+      border-radius: 9px;
+      padding: 0 6px;
+      font-weight: 600;
+    }
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #b9b9c0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-family: var(--mono);
+      max-width: 240px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .pill svg {
+      width: 13px;
+      height: 13px;
+    }
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 14px;
+    }
+    aside {
+      width: var(--side);
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      background: #121214;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 8px 9px;
+      overflow: auto;
+    }
+    aside h4 {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--faint);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 12px 10px 6px;
+    }
+    aside .item {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      color: #cbcbd1;
+      padding: 7px 10px;
+      gap: 9px;
+      min-height: 36px;
+    }
+    aside .item svg {
+      width: 15px;
+      color: var(--faint);
+    }
+    aside .item.on {
+      background: #232326;
+      color: #fff;
+      font-weight: 600;
+    }
+    aside .item span:not(.dot) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    aside em {
+      margin-left: auto;
+      font: 12px var(--mono);
+      color: var(--faint);
+      font-style: normal;
+      white-space: nowrap;
+      padding-left: 6px;
+    }
+    .spacer {
+      flex: 1;
+      min-height: 12px;
+    }
+    aside footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 10px 4px 2px;
+      margin-top: 8px;
+    }
+    aside footer b {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #234b45;
+      color: var(--a);
+      font-size: 12px;
+    }
+    aside footer button {
+      margin-left: auto;
+      color: var(--muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #55555c;
+      flex: none;
+      display: inline-block;
+    }
+    .dot.idle {
+      background: var(--green);
+    }
+    .dot.working {
+      background: var(--a);
+      animation: ping 1.4s infinite;
+    }
+    .dot.error,
+    .dot.hot {
+      background: var(--hot);
+    }
+    .dot.wait {
+      background: var(--warm);
+    }
+    @keyframes ping {
+      0% {
+        box-shadow: 0 0 0 0 #90dfd388;
+      }
+      70% {
+        box-shadow: 0 0 0 6px #90dfd300;
+      }
+    }
+    .accSide {
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .accSide:hover {
+      background: #1c1c1f;
+    }
+    .accSide .row {
+      justify-content: flex-start;
+      gap: 9px;
+      margin-bottom: 3px;
+    }
+    .accSide .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .limit {
+      display: grid;
+      grid-template-columns: 62px 1fr 34px;
+      align-items: center;
+      gap: 2px 8px;
+      font-size: 11.5px;
+      color: #94949c;
+      margin: 4px 0;
+    }
+    .limit .num {
+      text-align: right;
+      color: #c9c9cf;
+      font-variant-numeric: tabular-nums;
+    }
+    .limit small {
+      grid-column: 2/-1;
+      color: var(--faint);
+      font-size: 11px;
+      margin-top: -2px;
+    }
+    .mtr {
+      display: inline-block;
+      position: relative;
+      height: 4px;
+      width: 100%;
+      min-width: 30px;
+      border-radius: 4px;
+      background: #2a2a2e;
+      overflow: hidden;
+    }
+    .mtr b {
+      position: absolute;
+      inset: 0 auto 0 0;
+      background: var(--a);
+      border-radius: 4px;
+    }
+    .mtr.warm b {
+      background: var(--warm);
+    }
+    .mtr.hot b {
+      background: var(--hot);
+    }
+    #view {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #grid {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+    }
+    #grid .spacer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+    #grid > article {
+      position: absolute;
+      box-shadow: 0 10px 30px #0006;
+    }
+    #grid > article.front {
+      border-color: #3a3a40;
+    }
+    #grid > article.zoomed {
+      inset: 0 !important;
+      width: auto !important;
+      height: auto !important;
+    }
+    article.dragging,
+    article.resizing {
+      border-color: var(--a) !important;
+      user-select: none;
+      box-shadow: 0 16px 40px #000a;
+    }
+    #grid.busy * {
+      user-select: none;
+    }
+    #grid.busy .xt {
+      pointer-events: none;
+    }
+    .guide {
+      position: absolute;
+      background: var(--a);
+      opacity: 0.7;
+      pointer-events: none;
+      z-index: 99999;
+    }
+    .guide.v {
+      width: 1px;
+    }
+    .guide.h {
+      height: 1px;
+    }
+    .bar {
+      cursor: grab;
+    }
+    article.dragging .bar {
+      cursor: grabbing;
+    }
+    .rs {
+      position: absolute;
+      z-index: 3;
+    }
+    .rs-n,
+    .rs-s {
+      left: 12px;
+      right: 12px;
+      height: 7px;
+      cursor: ns-resize;
+    }
+    .rs-n {
+      top: -2px;
+    }
+    .rs-s {
+      bottom: -2px;
+    }
+    .rs-e,
+    .rs-w {
+      top: 12px;
+      bottom: 12px;
+      width: 7px;
+      cursor: ew-resize;
+    }
+    .rs-e {
+      right: -2px;
+    }
+    .rs-w {
+      left: -2px;
+    }
+    .rs-ne,
+    .rs-nw,
+    .rs-se,
+    .rs-sw {
+      width: 14px;
+      height: 14px;
+    }
+    .rs-nw {
+      left: -2px;
+      top: -2px;
+      cursor: nwse-resize;
+    }
+    .rs-ne {
+      right: -2px;
+      top: -2px;
+      cursor: nesw-resize;
+    }
+    .rs-sw {
+      left: -2px;
+      bottom: -2px;
+      cursor: nesw-resize;
+    }
+    .rs-se {
+      right: 0;
+      bottom: 0;
+      cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 55%, #4a4a50 55%, #4a4a50 62%, transparent 62%, transparent 72%, #4a4a50 72%, #4a4a50 79%, transparent 79%);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    article:hover .rs-se {
+      opacity: 1;
+    }
+    .rs:hover {
+      background-color: #90dfd333;
+    }
+    .tbody {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: #0b0b0c;
+      padding: 6px 2px 2px 10px;
+    }
+    .xt {
+      position: absolute;
+      inset: 6px 2px 2px 10px;
+    }
+    .xt .xterm-viewport {
+      scrollbar-width: none;
+    }
+    .tstart {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      background: #0b0b0ccc;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .tstart:empty {
+      display: none;
+    }
+    .seg {
+      display: flex;
+      gap: 4px;
+      background: #121214;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 3px;
+      margin: 4px 0 14px;
+    }
+    .seg button {
+      flex: 1;
+      padding: 6px;
+      color: var(--muted);
+    }
+    .seg button.on {
+      background: #2e2e31;
+      color: #fff;
+    }
+    article {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    article:focus-within {
+      border-color: #3d5c57;
+    }
+    article.working {
+      border-color: #2c4743;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 6px 0 12px;
+      background: #141416;
+      border-bottom: 1px solid var(--line);
+    }
+    .bar > svg {
+      width: 15px;
+      color: var(--muted);
+    }
+    .bar > svg.brand-logo {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    .b-codex,
+    .b-opencode {
+      color: #f2f2f4 !important;
+    }
+    .b-claude {
+      color: #d97757 !important;
+    }
+    .b-gemini {
+      color: #7aa7ff !important;
+    }
+    .b-shell {
+      color: #9a9aa3 !important;
+    }
+    .b-other {
+      color: var(--a) !important;
+    }
+    .bar .title {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.25;
+      margin-right: auto;
+    }
+    .bar .title b {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar .title small {
+      font: 11px var(--mono);
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar .acts {
+      display: flex;
+      flex: none;
+    }
+    .bar .acts button {
+      color: #8a8a93;
+      padding: 5px;
+    }
+    .bar .acts svg {
+      width: 15px;
+      height: 15px;
+    }
+    .log {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 12px 14px 6px;
+      mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 14px), transparent);
+      font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+    }
+    .log > * {
+      margin: 0 0 10px;
+      flex: none;
+    }
+    .u {
+      background: #1d1d20;
+      border: 1px solid #29292d;
+      border-radius: 10px;
+      padding: 7px 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin-left: 14%;
+    }
+    .m {
+      overflow-wrap: anywhere;
+      color: #e8e8ec;
+    }
+    .m p {
+      margin: 0 0 7px;
+    }
+    .m pre,
+    .cmd pre,
+    .diff {
+      font: 12px/1.45 var(--mono);
+      background: #0a0a0b;
+      border: 1px solid #222226;
+      border-radius: 8px;
+      padding: 8px 10px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 320px;
+      margin: 6px 0;
+    }
+    .m code {
+      font: 12.5px var(--mono);
+      background: #1e1e22;
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+    .m ul {
+      margin: 4px 0 8px;
+      padding-left: 20px;
+    }
+    .m h3 {
+      font-size: 14px;
+      margin: 10px 0 4px;
+    }
+    .r {
+      color: var(--faint);
+      font-style: italic;
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      border-left: 2px solid #2a2a2e;
+      padding-left: 9px;
+    }
+    details.cmd,
+    details.files {
+      border: 1px solid #232327;
+      border-radius: 9px;
+      background: #111113;
+    }
+    details > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      font: 12px var(--mono);
+      color: #b8b8bf;
+      min-width: 0;
+    }
+    details > summary svg {
+      width: 14px;
+      height: 14px;
+      color: var(--faint);
+    }
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+    details > summary .c {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    details[open] > summary {
+      border-bottom: 1px solid #232327;
+    }
+    details.cmd pre {
+      border: 0;
+      margin: 0;
+      border-radius: 0 0 9px 9px;
+      max-height: 260px;
+    }
+    .badge {
+      font: 11px var(--mono);
+      padding: 0 6px;
+      border-radius: 5px;
+      background: #1c2b28;
+      color: var(--green);
+      flex: none;
+    }
+    .badge.bad {
+      background: #331d1b;
+      color: var(--hot);
+    }
+    .badge.run {
+      background: #1d2a33;
+      color: #8fc7ef;
+    }
+    .add {
+      color: var(--green);
+    }
+    .del {
+      color: var(--hot);
+    }
+    .flist {
+      padding: 4px 10px 8px;
+      font: 12px var(--mono);
+    }
+    .flist div {
+      display: flex;
+      gap: 8px;
+      padding: 2px 0;
+    }
+    .flist div span:first-child {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .diff span {
+      display: block;
+    }
+    .diff .a {
+      color: #b7efc9;
+      background: #14261c;
+      display: block;
+    }
+    .diff .d {
+      color: #f7b6ad;
+      background: #2b1717;
+      display: block;
+    }
+    .diff .h {
+      color: #8fc7ef;
+      display: block;
+    }
+    .ev {
+      font: 12px var(--mono);
+      color: var(--faint);
+    }
+    .err {
+      font-size: 12.5px;
+      color: #f5b49f;
+      background: #241514;
+      border: 1px solid #3c2220;
+      border-radius: 8px;
+      padding: 6px 10px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .typing {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      color: var(--a);
+      font-size: 12.5px;
+    }
+    .typing i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--a);
+      animation: blink 1.2s infinite;
+    }
+    .typing i:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    .typing i:nth-child(3) {
+      animation-delay: 0.4s;
+      margin-right: 4px;
+    }
+    @keyframes blink {
+      50% {
+        opacity: 0.2;
+      }
+    }
+    .empty-log {
+      color: var(--faint);
+      font-size: 13px;
+      margin: auto 0 !important;
+      text-align: center;
+      padding: 0 10%;
+    }
+    .ask {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      margin: 0 8px 6px;
+      padding: 5px 5px 5px 11px;
+      background: #18181b;
+      border: 1px solid #27272b;
+      border-radius: 10px;
+    }
+    .ask textarea {
+      flex: 1;
+      resize: none;
+      border: 0;
+      outline: none;
+      background: none;
+      min-height: 24px;
+      max-height: 140px;
+      padding: 3px 0;
+      font-size: 13.5px;
+    }
+    .ask textarea::placeholder {
+      color: var(--faint);
+    }
+    .ask button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .ask button.stop {
+      color: var(--hot);
+    }
+    .meta {
+      padding: 0 12px 7px;
+      font: 11px var(--mono);
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .page {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px 24px;
+    }
+    .page h2 {
+      font-size: 18px;
+      margin: 0 0 4px;
+      letter-spacing: -0.3px;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .col h5 {
+      margin: 0 0 8px;
+      font-size: 11.5px;
+      color: var(--faint);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .card {
+      background: #141416;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .card b {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .card p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 140px;
+      overflow: auto;
+    }
+    .card .sm {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12.5px;
+      max-height: 160px;
+      overflow: auto;
+    }
+    .card .muted {
+      display: block;
+      margin-top: 3px;
+    }
+    .report {
+      background: #121a18;
+      border: 1px solid #25403b;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-top: 16px;
+    }
+    .btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .btn {
+      border: 1px solid var(--line2);
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn.primary {
+      background: var(--a);
+      color: var(--a2);
+      border-color: var(--a);
+      font-weight: 600;
+    }
+    .btn.primary:hover {
+      background: #b9f4e4;
+      color: var(--a2);
+    }
+    .memwrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      gap: 20px;
+      height: 100%;
+    }
+    .memwrap > div {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    #memText {
+      flex: 1;
+      width: 100%;
+      min-height: 300px;
+      resize: none;
+      background: #0b0b0c;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font: 13px/1.55 var(--mono);
+      outline: none;
+      margin-top: 12px;
+    }
+    .feed {
+      overflow: auto;
+      margin-top: 8px;
+    }
+    .feed div {
+      border-bottom: 1px solid #1f1f22;
+      padding: 8px 0;
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #c9c9cf;
+    }
+    .feed b {
+      color: var(--a);
+      font-weight: 600;
+    }
+    #notice {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      max-width: 90%;
+      margin: 10px auto 0;
+      padding: 5px 5px 5px 14px;
+      background: #15201e;
+      border: 1px solid #284440;
+      color: #b4ece1;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    #notice:empty {
+      display: none;
+    }
+    #notice button {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+    }
+    #dock {
+      margin-top: 10px;
+      background: #121214;
+      border: 1px solid #2c2c30;
+      border-radius: 16px;
+      padding: 12px 10px 8px 14px;
+      transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+    }
+    #dock:focus-within {
+      border-color: #3d5c57;
+      box-shadow: 0 0 0 4px #90dfd30d;
+    }
+    #prompt {
+      display: block;
+      width: 100%;
+      resize: none;
+      background: none;
+      border: 0;
+      outline: none;
+      font-size: 15px;
+      padding: 0 4px 10px 2px;
+      min-height: 32px;
+      max-height: 200px;
+    }
+    #prompt::placeholder {
+      color: var(--faint);
+    }
+    .dockbar {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: -6px;
+      min-width: 0;
+    }
+    .chip {
+      position: relative;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 22px 0 9px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .chip:hover,
+    .chip:focus-within {
+      background: #1f1f22;
+      color: var(--text);
+    }
+    .chip.set {
+      color: var(--a);
+    }
+    .chip svg {
+      width: 14px;
+      height: 14px;
+    }
+    .chip::after {
+      content: '';
+      position: absolute;
+      right: 9px;
+      top: 11px;
+      width: 4px;
+      height: 4px;
+      border-right: 1.4px solid currentColor;
+      border-bottom: 1.4px solid currentColor;
+      transform: rotate(45deg);
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    .chip select {
+      appearance: none;
+      background: none;
+      border: 0;
+      outline: none;
+      color: inherit;
+      font-size: 12.5px;
+      padding: 0;
+      max-width: 170px;
+      field-sizing: content;
+      cursor: pointer;
+    }
+    .chip select option {
+      background: #1b1b1e;
+      color: var(--text);
+    }
+    .grow {
+      flex: 1;
+      min-width: 6px;
+    }
+    #quota {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--faint);
+      white-space: nowrap;
+      margin-right: 8px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #quota .mtr {
+      width: 34px;
+    }
+    #hint {
+      font-size: 12px;
+      color: var(--faint);
+      white-space: nowrap;
+      margin-right: 8px;
+    }
+    .send {
+      flex: none;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 10px;
+      background: var(--a);
+      color: var(--a2);
+    }
+    .send:hover {
+      background: #b9f4e4;
+      color: var(--a2);
+    }
+    .send svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 2.2;
+    }
+    .send.stop {
+      background: #3a2421;
+      color: #ffb4a6;
+    }
+    .send.stop:hover {
+      background: #4a2b27;
+      color: #ffc9be;
+    }
+    dialog {
+      background: #171719;
+      color: var(--text);
+      border: 1px solid #3f3f44;
+      border-radius: 16px;
+      padding: 22px;
+      width: min(580px, 94vw);
+    }
+    dialog.wide {
+      width: min(1000px, 94vw);
+    }
+    dialog::backdrop {
+      background: #000a;
+    }
+    dialog input,
+    dialog select,
+    dialog textarea {
+      width: 100%;
+      padding: 9px 11px;
+      background: #222225;
+      border: 1px solid #3f3f44;
+      border-radius: 8px;
+      margin: 5px 0 14px;
+    }
+    dialog textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+    dialog label {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    dialog .fields {
+      margin: 14px 0;
+      max-height: 72vh;
+      overflow: auto;
+    }
+    dialog .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 12px;
+    }
+    dialog p {
+      color: #bdbdc4;
+      margin: 0 0 12px;
+    }
+    #formError {
+      color: #f5b583;
+      display: block;
+      min-height: 4px;
+    }
+    .accHead {
+      margin: 14px 0 6px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .acc b .brand-logo,
+    .accSide .brand-logo {
+      width: 14px;
+      height: 14px;
+      vertical-align: -2px;
+      flex: none;
+    }
+    .acc {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #121214;
+    }
+    .acc .limit {
+      grid-template-columns: 70px 1fr 40px;
+      font-size: 12.5px;
+    }
+    .tok {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #85858d;
+    }
+    .tok b {
+      color: var(--text);
+    }
+    .empty {
+      margin: auto;
+      text-align: center;
+      max-width: 560px;
+    }
+    .empty > svg {
+      width: 56px;
+      height: 56px;
+      color: var(--a);
+    }
+    .empty h1 {
+      letter-spacing: -0.8px;
+      margin: 10px 0 6px;
+    }
+    .empty p {
+      color: var(--muted);
+    }
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #e6f6ee;
+      color: #131b18;
+      padding: 11px 18px;
+      border-radius: 9px;
+      box-shadow: 0 4px 30px #0009;
+      z-index: 20;
+      max-width: 90vw;
+    }
+    #toast:empty {
+      display: none;
+    }
+    @media (max-width: 1100px) {
+      aside {
+        position: fixed;
+        top: 58px;
+        bottom: 12px;
+        z-index: 5;
+        box-shadow: 8px 0 30px #000a;
+      }
+      .cols {
+        grid-template-columns: 1fr 1fr;
+      }
+      .memwrap {
+        grid-template-columns: 1fr;
+      }
+      #hint {
+        display: none;
+      }
+    }
+    @media (max-width: 760px) {
+      .dockbar {
+        flex-wrap: wrap;
+      }
+      nav button {
+        padding: 5px 10px;
+      }
+      .pill {
+        display: none;
+      }
+    }
+    /* Shared pickers in the composer and settings */
+    .dockbar { flex-wrap:wrap; row-gap:4px }
+    .chip { max-width:100%; padding:0 8px; gap:5px; border:1px solid transparent }
+    .chip::after { display:none }
+    .chip:has([aria-expanded=true]) { background:#172a29; border-color:#31504c; color:var(--a) }
+    .chip > svg { flex:none }
+    .pick-trigger {
+      min-width:0; max-width:190px; padding:0; font-size:inherit; gap:8px;
+      height:28px; color:inherit; justify-content:space-between; text-align:left;
+    }
+    .pick-trigger span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+    .pick-trigger::after {
+      content:''; width:6px; height:6px; margin:0 3px 3px 2px; flex:none;
+      border:solid currentColor; border-width:0 1.5px 1.5px 0;
+      transform:rotate(45deg); opacity:.8;
+    }
+    .pick-trigger[aria-expanded=true]::after { transform:rotate(225deg); margin-bottom:-3px }
+    .chip .pick-trigger:hover { background:transparent }
+    dialog .grid2 > * { min-width:0 }
+    dialog .pick-trigger {
+      width:100%; max-width:none; background:#222225; padding:9px 11px; height:41px;
+      border:1px solid #3f3f44; border-radius:8px; margin:5px 0 14px;
+    }
+    dialog .pick-trigger:hover { background:#29292d; border-color:#56565e }
+    dialog .pick-trigger[aria-expanded=true], .pick-trigger:focus-visible,
+    dialog input[data-list]:focus { outline:2px solid #90dfd388; outline-offset:1px }
+    .picker {
+      position:fixed; inset:auto; margin:0; padding:5px; color:var(--text);
+      background:#18181b; border:1px solid #414146; border-radius:12px;
+      box-shadow:0 12px 42px #0009,0 2px 6px #0005; overflow:hidden;
+      font:13px/1.45 'Segoe UI',system-ui,sans-serif; color-scheme:dark;
+    }
+    .picker:popover-open { display:flex; flex-direction:column }
+    .picker-head { display:flex; align-items:center; justify-content:space-between;
+      font-size:12px; font-weight:600; color:#b3b3bd; padding:5px 9px 7px }
+    .picker-head small { font-size:11px; font-weight:400; font-variant-numeric:tabular-nums }
+    .picker input {
+      flex:none; margin:0 0 5px; border:1px solid #3e4146; width:100%; padding:7px 10px;
+      background:#101012; color:var(--text); border-radius:7px; outline:none;
+    }
+    .picker input:focus { border-color:#59968e }
+    .picker-list {
+      min-height:0; overflow-y:auto; overscroll-behavior:contain; outline:none;
+      scrollbar-width:thin !important; scrollbar-color:#56565c transparent; scroll-padding:3px;
+    }
+    .picker-list::-webkit-scrollbar { display:block; width:7px }
+    .picker-item {
+      display:flex; gap:12px; align-items:center; padding:8px 10px;
+      min-height:35px; border-radius:7px; cursor:pointer; overflow-wrap:anywhere;
+    }
+    .picker-item[aria-selected=true] { background:#1b3432; color:#a6f1e5; font-weight:500 }
+    .picker-item[aria-selected=true]::after {
+      content:''; width:5px; height:10px; flex:none; margin:-3px 4px 0 auto;
+      border:solid var(--a); border-width:0 1.8px 1.8px 0; transform:rotate(45deg);
+    }
+    .picker-item.active { background:#303036; color:#fff }
+    .picker-item.active[aria-selected=true] { background:#224441; color:#bef8ee }
+    .picker-item[aria-disabled=true] { opacity:.5; cursor:not-allowed }
+    .picker-empty { padding:15px 9px; color:var(--muted); text-align:center }
+    @media(max-width:540px) { dialog .grid2 { grid-template-columns:1fr } }
+    .picker-list::-webkit-scrollbar-thumb { background:#56565c; border-radius:6px }
+    dialog .fields { padding-inline:3px }
+    .chip .pick-trigger:focus-visible { outline-offset:0 }
+  </style>
+  <header>
+    <div class="brand" id="brand"></div>
+    <nav id="nav"></nav>
+    <div class="tools" id="tools"></div>
+  </header>
+  <main>
+    <aside id="side"></aside>
+    <section id="view"></section>
+  </main>
+  <div id="notice" role="status"></div>
+  <form id="dock" hidden></form>
+  <dialog id="modal"></dialog>
+  <div id="toast" role="status"></div>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const icons = {
+      star: 'M12 2v20M2 12h20M5 5l14 14M5 19L19 5',
+      side: 'M3 4h18v16H3zM9 4v16',
+      grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      plus: 'M12 4v16M4 12h16',
+      close: 'M6 6l12 12M6 18L18 6',
+      expand: 'M4 10V4h6M4 4l6 6M20 14v6h-6M20 20l-6-6',
+      more: 'M5 12h.01M12 12h.01M19 12h.01',
+      folder: 'M2 6a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11H2z',
+      term: 'M3 4h18v16H3zM7 9l3 3-3 3m5 0h5',
+      gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',
+      git: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
+      merge: 'M6 3v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9a9 9 0 0 0 9 9',
+      diff: 'M12 3v10M7 8h10M7 19h10',
+      users: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8',
+      user: 'M20 20v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+      cpu: 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',
+      gauge: 'M4 18a9 9 0 1 1 16 0M12 13l4-5',
+      spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+      up: 'M12 19V5M6 11l6-6 6 6',
+      stop: 'M7 7h10v10H7z',
+      refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+      pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+      eraser: 'M20 20H9L4 15l10-10 7 7-8 8M7 12l6 6',
+      power: 'M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0',
+    }
+    const ico = (k, cls = '') => '<svg viewBox="0 0 24 24" class="' + cls + '"><path d="' + icons[k] + '"/></svg>'
+    const esc = (s) =>
+      String(s ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+    const attr = (s) => esc(s).replaceAll('"', '&quot;')
+    const short = (s) => String(s || '').split(/[\\/]/).at(-1)
+    const btn = (k, t, a, cls = '', type = 'button') =>
+      '<button type="' + type + '" class="' + cls + '" title="' + attr(t) + '" aria-label="' + attr(t) + '"' + (a ? ' onclick="' + attr(a) + '"' : '') + '>' + ico(k) + '</button>'
+    const token = location.hash.slice(1)
+    let d = null,
+      tab = 0,
+      zoom = '',
+      cols = 3,
+      target = '',
+      opts = {},
+      online = false,
+      drafts = {},
+      cache = {},
+      memDirty = false
+    const openDetails = new Set()
+    try {
+      opts = JSON.parse(localStorage.getItem('workspace.opts') || '{}') || {}
+      target = localStorage.getItem('workspace.target') || ''
+      cols = Number(localStorage.getItem('workspace.cols')) || 3
+    } catch {}
+
+    function toast(s) {
+      $('toast').textContent = s
+      clearTimeout(toast.t)
+      toast.t = setTimeout(() => ($('toast').textContent = ''), 6000)
+    }
+    async function act(op, params = {}) {
+      const res = await fetch('/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Astra': token },
+        body: JSON.stringify({ op, repo: d?.repo, ...params }),
+      })
+      if (!res.ok) throw Error('Session expired. Reopen Workspace.')
+      const data = await res.json()
+      if (data.error) throw Error(data.error)
+      return data
+    }
+    addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Action failed'))
+    const label = (n) => d?.labels?.[n] || String(n).replace(/^claude:/, '')
+    const fmtTok = (n) => ((n = n || 0) >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1).replace('.0', '') + 'k' : String(n))
+    const fmtDur = (s) => ((s = Math.max(0, Math.round(s || 0))) < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' + (s % 60 ? ' ' + (s % 60) + 's' : '') : Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm')
+    const winName = (m) => (m === 300 ? '5h' : m === 1440 ? 'Daily' : m === 10080 ? 'Weekly' : m === 43200 ? '30 days' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + ' days')
+    function resetIn(t) {
+      if (!t) return ''
+      const ms = t - Date.now()
+      if (ms <= 0) return 'reset done'
+      const h = Math.floor(ms / 36e5),
+        m = Math.floor((ms % 36e5) / 6e4)
+      if (h >= 48) return 'resets ' + new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+      return 'resets in ' + (h ? h + 'h ' : '') + m + 'm'
+    }
+    const heat = (u) => (u >= 90 ? 'hot' : u >= 70 ? 'warm' : '')
+    function meter(w) {
+      const u = Math.min(100, Math.max(0, Math.round(w.used)))
+      return '<div class="limit"><span>' + winName(w.minutes) + '</span><span class="mtr ' + heat(u) + '"><b style="width:' + u + '%"></b></span><span class="num">' + u + '%</span><small>' + resetIn(w.resets) + '</small></div>'
+    }
+    function limitHtml(n) {
+      const l = d.limits[n]
+      if (!l) return d.probing.includes(n) ? '<small class="muted">Reading limits…</small>' : ''
+      return [l.primary, l.secondary].filter(Boolean).map(meter).join('')
+    }
+    function fill(el, html) {
+      if (typeof el === 'string') el = $(el)
+      if (el && el._html !== html) {
+        el.innerHTML = html
+        el._html = html
+      }
+    }
+    function grow(el) {
+      el.style.height = 'auto'
+      el.style.height = Math.min(el.scrollHeight, el.id === 'prompt' ? 200 : 140) + 'px'
+    }
+    // Lightweight markdown for agent replies.
+    function md(src) {
+      return String(src || '')
+        .split(/```[^\n]*\n?/)
+        .map((p, i) => {
+          if (i % 2) return '<pre>' + esc(p.replace(/\n$/, '')) + '</pre>'
+          const inline = (s) => s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+          let out = '',
+            list = false
+          for (const l of esc(p).split('\n')) {
+            const li = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/)
+            if (li) {
+              if (!list) (out += '<ul>'), (list = true)
+              out += '<li>' + inline(li[1]) + '</li>'
+              continue
+            }
+            if (list) (out += '</ul>'), (list = false)
+            const h = l.match(/^#{1,3}\s+(.*)/)
+            if (h) out += '<h3>' + inline(h[1]) + '</h3>'
+            else if (l.trim()) out += '<p>' + inline(l) + '</p>'
+          }
+          return out + (list ? '</ul>' : '')
+        })
+        .join('')
+    }
+    function diffHtml(s) {
+      return esc(s)
+        .split('\n')
+        .map((l) =>
+          l.startsWith('+') && !l.startsWith('+++')
+            ? '<span class="a">' + l + '</span>'
+            : l.startsWith('-') && !l.startsWith('---')
+              ? '<span class="d">' + l + '</span>'
+              : l.startsWith('@@') || l.startsWith('diff --git')
+                ? '<span class="h">' + l + '</span>'
+                : '<span>' + (l || ' ') + '</span>',
+        )
+        .join('')
+    }
+    document.addEventListener(
+      'toggle',
+      (e) => {
+        const id = e.target.dataset?.id
+        if (id) e.target.open ? openDetails.add(id) : openDetails.delete(id)
+      },
+      true,
+    )
+
+    // ---------- dialog ----------
+    const modal = $('modal')
+    function dialog(title, body, submit, caption = 'Save', wide = false) {
+      modal.className = wide ? 'wide' : ''
+      modal.innerHTML =
+        '<form><div class="row"><b>' + esc(title) + '</b>' + btn('close', 'Close', 'modal.close()') + '</div><div class="fields">' + body + '</div><small id="formError"></small>' +
+        (submit ? '<div class="row"><button type="button" class="btn" onclick="modal.close()">Cancel</button><button class="btn primary ok">' + esc(caption) + '</button></div>' : '') +
+        '</form>'
+      dismissPicker()
+      syncPickers(modal)
+      if (!modal.open) modal.showModal()
+      const f = modal.firstChild
+      f.onsubmit = async (e) => {
+        e.preventDefault()
+        if (!submit) return
+        const b = f.querySelector('.ok')
+        b.disabled = true
+        try {
+          await submit(Object.fromEntries(new FormData(f)))
+          if (f === modal.firstChild) modal.close()
+        } catch (err) {
+          $('formError').textContent = err.message
+        } finally {
+          b.disabled = false
+        }
+      }
+      modal.querySelector('.fields input:not([type=hidden]), .fields textarea')?.focus()
+    }
+    function openProject() {
+      dialog(
+        'Open Git project',
+        '<p>Pick a project folder that has at least one commit. Agents work in separate worktrees; your project only changes when you click Merge.</p><button type="button" class="btn" onclick="browse()">' + ico('folder') + ' Choose folder…</button><input required name="path" id="path" placeholder="D:\\Projects\\shop" style="margin-top:12px">',
+        async (v) => {
+          await act('project', v)
+          zoom = ''
+          tab = 0
+        },
+        'Open',
+      )
+    }
+    async function browse() {
+      const p = await act('browse')
+      if (p.path && $('path')) $('path').value = p.path
+    }
+    function accounts() {
+      dialog(
+        'Accounts',
+        '<div class="row"><p>ChatGPT accounts sign in through Codex; Claude accounts sign in through Claude Code. Agents and CLI cards can each use a different account, and Codex agents switch automatically when a quota runs out.</p>' + btn('refresh', 'Refresh limits', "act('limits')") + '</div><div id="accList"></div>' +
+          '<div class="grid2"><div><label>Provider</label><select name="provider">' + option('codex', 'ChatGPT (Codex)', 'codex') + option('claude', 'Claude (Claude Code)', 'codex') + '</select></div>' +
+          '<div><label>New account ID</label><input name="name" placeholder="e.g. studio" required pattern="[a-z][a-z0-9_\\-]{0,31}"></div></div>' +
+          '<div class="row"><button type="button" class="btn" onclick="sign(\'@github\')">Login GitHub</button><button type="button" class="btn" onclick="act(\'refresh\')">Recheck</button></div><p id="auth" style="margin-top:10px">' + esc(d.auth) + '</p>',
+        (v) => sign(v.provider === 'claude' ? 'claude:' + v.name : v.name),
+        'Add account',
+      )
+      accList()
+    }
+    function accList() {
+      if (!$('accList')) return
+      const claudeRows = Object.entries(d.claude || {}).map(([n, c]) => {
+        const k = 'claude:' + n
+        return (
+          '<div class="acc"><div class="row"><div><b>' + logo('claude') + ' ' + esc(label(k)) + '</b><br><small class="muted">Claude · ' +
+          (label(k) !== k ? esc(n) + ' · ' : '') + esc(c.email || (c.ok ? 'connected' : 'not signed in')) + (c.plan ? ' · ' + esc(c.plan) : '') +
+          '</small></div><div>' + btn('pen', 'Rename', "renameAcc('" + k + "')") +
+          (c.ok ? '' : '<button type="button" class="btn" onclick="sign(\'' + k + '\')">Login</button>') +
+          '</div></div></div>'
+        )
+      })
+      fill(
+        'accList',
+        '<h4 class="accHead">ChatGPT · Codex</h4>' +
+        Object.entries(d.profiles)
+          .map(([n, ok]) => {
+            const l = d.limits[n],
+              u = d.usage[n],
+              sum = (x) => fmtTok((x?.input || 0) + (x?.output || 0))
+            return (
+              '<div class="acc"><div class="row"><div><b>' + logo('codex') + ' ' + esc(label(n)) + '</b><br><small class="muted">' +
+              (label(n) !== n ? esc(n) + ' · ' : '') + esc(l?.email || (ok ? 'connected' : 'not signed in')) + (l?.plan ? ' · ' + esc(l.plan) : '') +
+              '</small></div><div>' + btn('pen', 'Rename', "renameAcc('" + n + "')") +
+              (ok ? '' : '<button type="button" class="btn" onclick="sign(\'' + n + '\')">Login</button>') +
+              '</div></div>' + limitHtml(n) +
+              '<div class="tok"><span>Today <b>' + sum(u?.today) + '</b></span><span>7 days <b>' + sum(u?.week) + '</b></span><span>Total <b>' + sum(u?.total) + '</b></span><span>' + (u?.total.calls || 0) + ' calls</span></div></div>'
+            )
+          })
+          .join('') + '<h4 class="accHead">Claude · Claude Code</h4>' + claudeRows.join(''),
+      )
+    }
+    function renameAcc(n) {
+      dialog(
+        'Rename account',
+        '<p>Display name for account <b>' + esc(n.replace(/^claude:/, 'Claude ')) + '</b>. Leave empty to use the original ID.</p><input name="label" maxlength="40" value="' + attr(d.labels[n] || '') + '" placeholder="' + attr(n) + '">',
+        async (v) => {
+          await act('rename', { name: n, label: v.label })
+          setTimeout(accounts, 50)
+        },
+      )
+    }
+    async function sign(name) {
+      await act('login', { name })
+      modal.close()
+    }
+    const option = (v, text, cur) => '<option value="' + attr(v) + '"' + (v === (cur || '') ? ' selected' : '') + '>' + esc(text) + '</option>'
+    function availableModels(profile) {
+      if (profile) return d.byProfile?.[profile] || []
+      const all = Object.entries(d.byProfile || {}).filter(([n]) => d.profiles[n] && !d.limits[n]?.reached)
+      if (!all.length) return d.models
+      return [...new Map(all.flatMap(([, ms]) => ms.map(m => [m.id, m]))).values()]
+    }
+    function effortList(model, profile) {
+      const list = availableModels(profile)
+      const m = model ? list.find(x => x.id === model) : list.find(x => x.default)
+      return m?.efforts?.length ? m.efforts : d.efforts
+    }
+    const acpEfforts = ['minimal', 'low', 'medium', 'high', 'xhigh']
+    const hname = (id) => d.harnesses.find((h) => h.id === id)?.name || d.terminals.find((t) => t.id === id)?.name || (id === 'custom' ? 'Custom command' : id)
+    async function loadModels(harness) {
+      const list = $('ocModels')
+      if (!list || list.dataset.h === harness) return
+      list.dataset.h = harness
+      const r = await act('models', { harness })
+      if ($('ocModels')) {
+        $('ocModels').innerHTML = r.models.map((m) => '<option value="' + attr(m) + '">').join('')
+        const n = $('modelCount')
+        if (n) n.textContent = r.models.length ? r.models.length + ' models available' : 'Loading model list…'
+      }
+    }
+    function modelFields(harness, a) {
+      if (harness === 'codex')
+        return (
+          '<div><label>Model</label><select name="model">' + option('', 'Codex default', a?.model) + availableModels(a?.profile).map((m) => option(m.id, m.name, a?.model)).join('') + '</select></div>' +
+          '<div><label>Effort</label><select name="effort">' + option('', 'Default', a?.effort) + effortList(a?.model, a?.profile).map((e) => option(e, e, a?.effort)).join('') + '</select></div>'
+        )
+      return (
+        '<div><label>Model <small class="muted" id="modelCount"></small></label><input name="model" list="ocModels" autocomplete="off" placeholder="provider/model, e.g. openai/gpt-6-astra" value="' + attr(a?.model || '') + '"><datalist id="ocModels"></datalist></div>' +
+        '<div><label>Effort</label><select name="effort">' + option('', 'Default', a?.effort) + acpEfforts.map((e) => option(e, e, a?.effort)).join('') + '</select></div>'
+      )
+    }
+    function agentDialog(id, kind, harness) {
+      if (!d.repo) return openProject()
+      const a = d.team.agents.find((x) => x.id === id)
+      const coord = a?.id === 'coordinator'
+      kind = a?.kind || kind || 'terminal'
+      const term = kind === 'terminal'
+      harness = harness || a?.harness || (term ? (d.terminals.find((t) => t.agent) || d.terminals[0])?.id : 'codex')
+      const seg = a
+        ? ''
+        : '<div class="seg"><button type="button" class="' + (term ? 'on' : '') + '" onclick="agentDialog(null,\'terminal\')">' + ico('term') + ' CLI card</button><button type="button" class="' + (term ? '' : 'on') + '" onclick="agentDialog(null,\'agent\')">' + ico('users') + ' Structured agent</button></div>'
+      const keep = (n) => attr(modal.open && modal.querySelector('[name=' + n + ']')?.value || '')
+      const name = a?.name || keep('name') || ''
+      let body
+      if (term)
+        body =
+          '<p>The original CLI (Codex, Claude Code, OpenCode, …) running in its own terminal and git worktree. Type into it directly; board tasks are pasted into agent CLIs, which report back through shared memory.' + (d.pty ? '' : ' <b>Terminal module not installed: run npm install in the app folder.</b>') + '</p>' +
+          '<div class="grid2"><div><label>Program</label><select name="harness" onchange="agentDialog(' + (a ? "'" + a.id + "'" : 'null') + ',\'terminal\',this.value)">' + [...d.terminals].sort((x, y) => !!y.agent - !!x.agent).map((t) => option(t.id, t.name, harness)).join('') + option('custom', 'Custom command…', harness) + '</select></div>' +
+          '<div><label>Name</label><input name="name" required maxlength="40" value="' + attr(a?.name || hname(harness)) + '"></div>' +
+          (d.terminals.find((t) => t.id === harness)?.agent ? '<div><label>Role</label><select name="role">' + d.roles.map((r) => option(r, r, a?.role || 'Engineering')).join('') + '</select></div>' : '') +
+          (harness === 'codex'
+            ? '<div><label>Account</label><select name="profile">' + option('', 'Default account', a?.profile) + Object.entries(d.profiles).map(([n, ok]) => option(n, label(n) + (ok ? '' : ' · not signed in'), a?.profile)).join('') + '</select></div>' + modelFields('codex', a)
+            : harness === 'opencode'
+              ? modelFields('opencode', a).replace(/<div><label>Effort<\/label>.*$/, '')
+              : harness === 'claude'
+                ? '<div><label>Account</label><select name="profile">' + Object.entries(d.claude || {}).map(([n, c]) => option('claude:' + n, label('claude:' + n) + (c.ok ? '' : ' · not signed in'), a?.profile || 'claude:default')).join('') + '</select></div>' +
+                  '<div><label>Model</label><input name="model" maxlength="80" placeholder="default, or opus / sonnet / haiku" value="' + attr(a?.model || '') + '"></div>'
+                : '') +
+          '</div>' +
+          (harness === 'custom' ? '<label>Command</label><input name="command" required maxlength="400" placeholder="e.g. npx @google/gemini-cli" value="' + attr(a?.command || '') + '">' : '') +
+          '<label>Custom instructions</label><textarea name="brief" maxlength="4000" placeholder="Optional: role or rules for this CLI">' + esc(a?.brief || '') + '</textarea>'
+      else
+        body =
+          '<p>' + (coord ? 'The coordinator can edit and test code in its own worktree. Team goals are split into board tasks.' : 'Each team agent has its own session and git worktree. Choose a harness: Codex (ChatGPT account) or an ACP harness such as OpenCode (hundreds of models from many providers).') + '</p>' +
+          '<div class="grid2"><div><label>Name</label><input name="name" required maxlength="40" value="' + attr(name) + '"></div>' +
+          '<div><label>Role</label><select name="role" ' + (coord ? 'disabled' : '') + '>' + (coord ? option('Coordinator', 'Coordinator', 'Coordinator') : d.roles.map((r) => option(r, r, a?.role || 'Engineering')).join('')) + '</select></div>' +
+          '<div><label>Harness</label><select name="harness" onchange="agentDialog(' + (a ? "'" + a.id + "'" : 'null') + ',\'agent\',this.value)">' + d.harnesses.map((h) => option(h.id, h.name, harness)).join('') + '</select></div>' +
+          (harness === 'codex'
+            ? '<div><label>Account</label><select name="profile">' + option('', 'Auto · available account', a?.profile) + Object.entries(d.profiles).map(([n, ok]) => option(n, label(n) + (ok ? '' : ' · not signed in'), a?.profile)).join('') + '</select></div>'
+            : '<div><label>Account</label><input disabled value="Managed in ' + attr(hname(harness)) + ' (provider login)"></div>') +
+          modelFields(harness, a && a.harness === harness ? a : null) +
+          '<div><label>Skill</label><select name="skill">' + option('', 'No skill', a?.skill) + d.skills.map((x) => option(x.id, x.name, a?.skill)).join('') + '</select></div></div>' +
+          '<label>Custom instructions</label><textarea name="brief" maxlength="4000" placeholder="e.g. focus on accessibility, use strict TypeScript">' + esc(a?.brief || '') + '</textarea>'
+      dialog(a ? a.name + ' settings' : term ? 'Add CLI card' : 'Add agent', seg + body, (v) =>
+        act('agent', { ...v, kind, id: a?.id, harness: v.harness || harness, role: coord ? 'Coordinator' : v.role || a?.role || 'Engineering' }),
+      )
+      if (harness === 'codex') {
+        const account = modal.querySelector('[name=profile]')
+        const model = modal.querySelector('[name=model]')
+        const effort = modal.querySelector('[name=effort]')
+        const sync = () => {
+          const p = account.value || (term ? 'default' : '')
+          const models = availableModels(p)
+          const value = model.value
+          model.innerHTML = option('', 'Codex default', value) + models.map(m => option(m.id, m.name, value)).join('')
+          const level = effort.value
+          effort.innerHTML = option('', 'Default', level) + effortList(model.value, p).map(e => option(e, e, level)).join('')
+        }
+        account.onchange = model.onchange = () => { sync(); syncPickers(modal) }
+        sync()
+        syncPickers(modal)
+      }
+      if ((!term && harness !== 'codex') || (term && harness === 'opencode')) loadModels('opencode')
+    }
+    async function showDiff(id) {
+      const a = d.team.agents.find((x) => x.id === id)
+      const v = await act('diff', { id })
+      dialog(
+        a.name + ' changes',
+        '<p class="muted">' + esc(a.worktree) + '</p>' +
+          (v.diff ? '<pre class="diff">' + esc(v.stat) + '</pre><pre class="diff" style="max-height:58vh">' + diffHtml(v.diff) + '</pre><div class="btns"><button type="button" class="btn primary" onclick="mergeAgents(\'' + id + '\')">' + ico('merge') + ' Merge into project</button></div>' : '<p>No changes compared to the project yet.</p>'),
+        null,
+        '',
+        true,
+      )
+    }
+    async function mergeAgents(id) {
+      const who = id ? d.team.agents.find((x) => x.id === id).name : 'all agents'
+      if (!confirm('Merge changes from ' + who + ' into ' + (d.branch || 'the project') + '? This creates a merge commit in your project.')) return
+      const r = await act('merge', { id })
+      if (modal.open) modal.close()
+      toast(r.merged.length ? 'Merged: ' + r.merged.join(', ') : 'Nothing new to merge')
+    }
+    function removeAgent(id) {
+      if (confirm('Remove this card and its worktree? Its git branch is kept.')) act('remove', { id })
+    }
+    function resetAgent(id) {
+      if (confirm('Start a new conversation for this agent? The panel history is cleared; worktree files stay.')) act('reset', { id })
+    }
+
+    // ---------- render ----------
+    function controls() {
+      fill('brand', ico('star', 'logo') + 'Workspace' + btn('side', 'Sidebar', 'toggleSide()'))
+      const b = d.team?.board
+      const tasks = b?.tasks || []
+      fill(
+        'nav',
+        ['Agents', 'Board', 'Memory']
+          .map((x, i) => '<button type="button" class="' + (i === tab ? 'on' : '') + '" onclick="setTab(' + i + ')">' + x + (i === 1 && tasks.length ? ' <b>' + tasks.filter((t) => t.status === 'done').length + '/' + tasks.length + '</b>' : '') + (i === 1 && b?.running ? ' <span class="dot working"></span>' : '') + '</button>')
+          .join(''),
+      )
+      fill(
+        'tools',
+        (d.repo ? '<span class="pill" title="' + attr(d.repo) + '">' + ico('git') + esc(d.branch || short(d.repo)) + '</span>' : '') +
+          '<span class="pill">' + (online ? 'Connected' : 'Connecting') + '</span>' +
+          btn('grid', 'Tile cards (' + cols + ' columns)', 'cycle()') + btn('refresh', 'Reset card layout', 'resetLayout()') + btn('term', 'Add terminal', "agentDialog(null,'terminal')") + btn('plus', 'Add agent', 'agentDialog()') + btn('gear', 'Accounts', 'accounts()'),
+      )
+      const agents = d.team?.agents || []
+      fill(
+        'side',
+        '<div class="row"><h4>Projects</h4>' + btn('plus', 'Open project', 'openProject()') + '</div>' +
+          d.recent.map((p, i) => '<button type="button" class="item ' + (p === d.repo ? 'on' : '') + '" title="' + attr(p) + '" onclick="act(\'project\',{path:d.recent[' + i + ']})">' + ico('folder') + '<span>' + esc(short(p)) + '</span></button>').join('') +
+          (d.repo
+            ? '<div class="row"><h4>Team</h4>' + btn('plus', 'Add agent', 'agentDialog()') + '</div>' +
+              agents.map((a) => '<button type="button" class="item" onclick="focusAgent(\'' + a.id + '\')"><span class="dot ' + (a.kind === 'terminal' ? (a.live ? 'working' : '') : a.status) + '"></span><span>' + esc(a.name) + '</span><em>' + esc(a.kind === 'terminal' ? hname(a.harness) : a.harness !== 'codex' ? hname(a.harness) : a.profile ? label(a.profile) : a.threadProfile ? label(a.threadProfile) : 'auto') + '</em></button>').join('')
+            : '') +
+          '<div class="row"><h4>Accounts</h4>' + btn('plus', 'Manage accounts', 'accounts()') + '</div>' +
+          Object.entries(d.profiles)
+            .map(([n, s]) => {
+              const u = d.usage[n]?.today
+              return '<div class="accSide" role="button" tabindex="0" onclick="accounts()"><div class="row"><span class="dot ' + (s ? (d.limits[n]?.reached ? 'hot' : 'idle') : 'wait') + '"></span>' + logo('codex') + '<span class="name">' + esc(label(n)) + '</span><em>' + (s ? esc(d.limits[n]?.plan || 'active') : 'sign in') + '</em></div>' + limitHtml(n) + '<small class="muted">Tokens today ' + fmtTok((u?.input || 0) + (u?.output || 0)) + '</small></div>'
+            })
+            .join('') +
+          Object.entries(d.claude || {})
+            .map(([n, c]) => '<div class="accSide" role="button" tabindex="0" onclick="accounts()"><div class="row"><span class="dot ' + (c.ok ? 'idle' : 'wait') + '"></span>' + logo('claude') + '<span class="name">' + esc(label('claude:' + n)) + '</span><em>' + (c.ok ? esc(c.plan || 'active') : 'sign in') + '</em></div></div>')
+            .join('') +
+          '<div class="spacer"></div><footer><b>W</b><span>Workspace<br><small class="muted">Local agents</small></span>' + btn('power', 'Quit server', 'quitApp()') + '</footer>',
+      )
+    }
+    function itemHtml(a, x) {
+      switch (x.kind) {
+        case 'user':
+          return '<div class="u">' + esc(x.text) + '</div>'
+        case 'agent': {
+          let t = x.text || ''
+          if (a.id === 'coordinator' && t.trim().startsWith('{'))
+            try {
+              const p = JSON.parse(t)
+              t = (p.summary || '') + '\n\n' + (p.tasks || []).map((k) => '- **' + k.id + '** ' + k.title + ' · ' + k.role + (k.needs?.length ? ' (after ' + k.needs.join(', ') + ')' : '')).join('\n')
+            } catch {}
+          return '<div class="m">' + md(t) + '</div>'
+        }
+        case 'reasoning':
+          return x.text ? '<div class="r">' + esc(x.text) + '</div>' : ''
+        case 'command': {
+          const st = x.status === 'inProgress' || x.exit == null ? '<span class="badge run">running</span>' : x.exit === 0 ? '<span class="badge">ok</span>' : '<span class="badge bad">' + esc(x.exit) + '</span>'
+          return '<details class="cmd" data-id="' + attr(x.id) + '"' + (openDetails.has(x.id) ? ' open' : '') + '><summary>' + ico('term') + '<span class="c">' + esc(x.command) + '</span>' + st + '</summary>' + (x.output ? '<pre>' + esc(x.output) + '</pre>' : '') + '</details>'
+        }
+        case 'files': {
+          const add = x.files.reduce((n, f) => n + f.add, 0),
+            del = x.files.reduce((n, f) => n + f.del, 0)
+          return (
+            '<details class="files" data-id="' + attr(x.id) + '"' + (openDetails.has(x.id) ? ' open' : '') + '><summary>' + ico('pen') + '<span class="c">' + (x.files.length === 1 ? esc(x.files[0].path) : x.files.length + ' files changed') + '</span><span class="add">+' + add + '</span><span class="del">-' + del + '</span></summary><div class="flist">' +
+            (x.files.length > 1 ? x.files.map((f) => '<div><span>' + esc(f.path) + '</span><span class="add">+' + f.add + '</span><span class="del">-' + f.del + '</span></div>').join('') : '') +
+            x.files.map((f) => (f.diff ? '<pre class="diff">' + diffHtml(f.diff) + '</pre>' : '')).join('') +
+            '</div></details>'
+          )
+        }
+        case 'plan':
+          return '<div class="r">' + esc(x.text) + '</div>'
+        case 'error':
+          return '<div class="err">' + esc(x.text) + '</div>'
+        default:
+          return '<div class="ev">' + esc(x.text) + '</div>'
+      }
+    }
+    // Logo harness/CLI untuk header kartu.
+    function brandOf(a) {
+      if (a.kind === 'terminal') return d.terminals.find((t) => t.id === a.harness)?.brand || 'shell'
+      return a.harness || 'codex'
+    }
+    function logo(brand) {
+      const svg = (body, cls = '') => '<svg viewBox="0 0 24 24" class="brand-logo ' + cls + '" aria-hidden="true">' + body + '</svg>'
+      switch (brand) {
+        case 'codex':
+          return svg('<g fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="12" rx="4" ry="8.6"/><ellipse cx="12" cy="12" rx="4" ry="8.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="4" ry="8.6" transform="rotate(120 12 12)"/></g>', 'b-codex')
+        case 'claude': {
+          const rays = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
+            .map((r, i) => '<line x1="12" y1="12" x2="12" y2="' + (i % 2 ? 4.2 : 2.4) + '" transform="rotate(' + (r + (i % 3) * 4) + ' 12 12)"/>')
+            .join('')
+          return svg('<g stroke="currentColor" stroke-width="2.3" stroke-linecap="round">' + rays + '</g>', 'b-claude')
+        }
+        case 'opencode':
+          return svg('<rect x="4.5" y="3.5" width="15" height="17" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="8.5" y="10" width="7" height="6.5" fill="currentColor" opacity=".55"/>', 'b-opencode')
+        case 'gemini':
+          return svg('<path d="M12 2c.7 5.2 4.6 9.2 10 10-5.4.8-9.3 4.8-10 10-.7-5.2-4.6-9.2-10-10 5.4-.8 9.3-4.8 10-10z" fill="currentColor"/>', 'b-gemini')
+        case 'shell':
+          return svg('<path d="M3 4h18v16H3zM7 9l3 3-3 3m5 0h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>', 'b-shell')
+        default:
+          return svg('<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/>', 'b-other')
+      }
+    }
+    function panelSkeleton(a) {
+      const coord = a.id === 'coordinator'
+      const term = a.kind === 'terminal'
+      const handles = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((x) => '<i class="rs rs-' + x + '" data-rs="' + x + '"></i>').join('')
+      const acts =
+        (btn('diff', 'View changes', "showDiff('" + a.id + "')") + btn('merge', 'Merge into project', "mergeAgents('" + a.id + "')")) +
+        (term ? '<span class="pw"></span>' : btn('eraser', 'New conversation', "resetAgent('" + a.id + "')")) +
+        btn('more', 'Settings', "agentDialog('" + a.id + "')") + btn('expand', 'Maximize', "expand('" + a.id + "')") +
+        (coord ? '' : btn('close', 'Remove', "removeAgent('" + a.id + "')"))
+      return (
+        '<article id="card-' + a.id + '" data-id="' + a.id + '"><div class="bar"><span class="dot"></span>' + logo(brandOf(a)) + '<div class="title"><b></b><small></small></div><div class="acts">' + acts + '</div></div>' +
+        (term
+          ? '<div class="tbody"><div class="tstart"></div></div>'
+          : '<div class="log"></div><form class="ask" onsubmit="sendTo(event,\'' + a.id + '\')"><textarea rows="1" placeholder="' + attr(coord ? 'Ask the coordinator to edit or test code…' : 'Ask ' + a.name + ' to do something…') + '" oninput="drafts[\'' + a.id + '\']=this.value;grow(this)" onkeydown="enterSend(event)"></textarea><span class="slot"></span></form>') +
+        '<div class="meta"></div>' + handles + '</article>'
+      )
+    }
+    // ---------- free layout: cards float on a canvas, moved and resized anywhere ----------
+    // lay.pos[id] = {x, y, w, h} in pixels; lay.order = stacking order (last on top).
+    const MIN_W = 240,
+      MIN_H = 150,
+      GAP = 8,
+      SNAP = 10
+    let lay = { order: [], pos: {} }
+    function loadLayout() {
+      const l = d.team.layout || {}
+      lay = { order: [...(l.order || [])], pos: JSON.parse(JSON.stringify(l.pos || {})) }
+      loadLayout.repo = d.repo
+    }
+    function saveLayout() {
+      act('layout', { layout: lay }).catch(() => {})
+    }
+    function ordered(list) {
+      const idx = (id) => {
+        const i = lay.order.indexOf(id)
+        return i < 0 ? -1e6 + list.findIndex((a) => a.id === id) : i
+      }
+      return list.slice().sort((x, y) => idx(x.id) - idx(y.id))
+    }
+    // Tata letak awal: ubin rapi sesuai jumlah kolom bawaan, untuk kartu yang belum punya posisi.
+    function tile(grid, ids) {
+      const W = grid.clientWidth,
+        H = grid.clientHeight
+      const n = ids.length
+      const c = Math.max(1, Math.min(cols, n, Math.floor((W + GAP) / (MIN_W + 60)) || 1))
+      const rows = Math.ceil(n / c)
+      const w = Math.floor((W - GAP * (c - 1)) / c)
+      const h = Math.max(MIN_H + 80, Math.floor((H - GAP * (Math.min(rows, 2) - 1)) / Math.min(rows, 2)))
+      const out = {}
+      ids.forEach((id, i) => (out[id] = { x: (i % c) * (w + GAP), y: Math.floor(i / c) * (h + GAP), w, h }))
+      return out
+    }
+    function place(grid, ids) {
+      const missing = ids.filter((id) => !lay.pos[id])
+      if (!missing.length) return
+      if (missing.length === ids.length) return Object.assign(lay.pos, tile(grid, ids))
+      // Kartu baru: taruh di bawah kartu yang ada, lebar sesuai satu kolom.
+      let bottom = Math.max(0, ...ids.filter((id) => lay.pos[id]).map((id) => lay.pos[id].y + lay.pos[id].h + GAP))
+      const w = Math.max(MIN_W, Math.floor((grid.clientWidth - GAP * (cols - 1)) / cols))
+      let x = 0
+      for (const id of missing) {
+        if (x + w > grid.clientWidth + 1) (x = 0), (bottom += 420 + GAP)
+        lay.pos[id] = { x, y: bottom, w, h: 420 }
+        x += w + GAP
+      }
+    }
+    function applyPos(node, p) {
+      node.style.left = p.x + 'px'
+      node.style.top = p.y + 'px'
+      node.style.width = p.w + 'px'
+      node.style.height = p.h + 'px'
+    }
+    function stack(grid) {
+      const ids = [...grid.querySelectorAll(':scope > article')].map((n) => n.dataset.id)
+      const z = ordered(ids.map((id) => ({ id })))
+      z.forEach((a, i) => {
+        const n = $('card-' + a.id)
+        n.style.zIndex = 10 + i
+        n.classList.toggle('front', i === z.length - 1)
+      })
+    }
+    function extent(grid) {
+      let sp = grid.querySelector('.spacer')
+      if (!sp) (sp = document.createElement('div')), (sp.className = 'spacer'), grid.appendChild(sp)
+      const ps = Object.values(lay.pos)
+      sp.style.left = Math.max(0, ...ps.map((p) => p.x + p.w)) + 'px'
+      sp.style.top = Math.max(0, ...ps.map((p) => p.y + p.h)) + 'px'
+    }
+    function raise(id) {
+      lay.order = lay.order.filter((x) => x !== id).concat(id)
+      stack($('grid'))
+    }
+    // Magnet ke tepi kartu lain dan tepi kanvas (tahan Alt untuk mematikan).
+    function snap(id, p, edges, ev) {
+      clearGuides()
+      if (ev.altKey) return p
+      const grid = $('grid')
+      const xs = [0, grid.clientWidth],
+        ys = [0]
+      for (const [k, q] of Object.entries(lay.pos))
+        if (k !== id && $('card-' + k)) xs.push(q.x, q.x + q.w, q.x - GAP, q.x + q.w + GAP), ys.push(q.y, q.y + q.h, q.y - GAP, q.y + q.h + GAP)
+      const best = (vals, list) => {
+        let r = null
+        for (const v of vals) for (const t of list) if (Math.abs(v.at - t) <= SNAP && (!r || Math.abs(v.at - t) < Math.abs(r.d))) r = { d: t - v.at, t, k: v.k }
+        return r
+      }
+      const X = best(edges.x.map((k) => ({ k, at: k === 'l' ? p.x : p.x + p.w })), xs)
+      const Y = best(edges.y.map((k) => ({ k, at: k === 't' ? p.y : p.y + p.h })), ys)
+      const q = { ...p }
+      if (X) {
+        if (edges.move) q.x += X.d
+        else if (X.k === 'l') (q.x += X.d), (q.w -= X.d)
+        else q.w += X.d
+        guide('v', X.t)
+      }
+      if (Y) {
+        if (edges.move) q.y += Y.d
+        else if (Y.k === 't') (q.y += Y.d), (q.h -= Y.d)
+        else q.h += Y.d
+        guide('h', Y.t)
+      }
+      return q
+    }
+    function guide(kind, at) {
+      const g = document.createElement('div')
+      g.className = 'guide ' + kind
+      const grid = $('grid')
+      if (kind === 'v') Object.assign(g.style, { left: at + 'px', top: 0, height: Math.max(grid.scrollHeight, grid.clientHeight) + 'px' })
+      else Object.assign(g.style, { top: at + 'px', left: 0, width: Math.max(grid.scrollWidth, grid.clientWidth) + 'px' })
+      grid.appendChild(g)
+    }
+    function clearGuides() {
+      document.querySelectorAll('#grid .guide').forEach((g) => g.remove())
+    }
+    function track(e, card, cls, step) {
+      const grid = $('grid')
+      const id = card.dataset.id
+      const p0 = { ...lay.pos[id] }
+      const x0 = e.clientX,
+        y0 = e.clientY
+      let on = false
+      const move = (ev) => {
+        if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return
+        if (!on) (on = true), card.classList.add(cls), grid.classList.add('busy')
+        const p = step(p0, ev.clientX - x0, ev.clientY - y0, ev)
+        lay.pos[id] = p
+        applyPos(card, p)
+        // Gulir kanvas otomatis saat mendekati tepi.
+        const r = grid.getBoundingClientRect()
+        if (ev.clientY > r.bottom - 24) grid.scrollTop += 12
+        if (ev.clientX > r.right - 24) grid.scrollLeft += 12
+      }
+      const up = () => {
+        removeEventListener('pointermove', move)
+        removeEventListener('pointerup', up)
+        removeEventListener('pointercancel', up)
+        card.classList.remove(cls)
+        grid.classList.remove('busy')
+        clearGuides()
+        extent(grid)
+        if (on) saveLayout()
+      }
+      addEventListener('pointermove', move)
+      addEventListener('pointerup', up)
+      addEventListener('pointercancel', up)
+    }
+    function startDrag(e, card) {
+      const id = card.dataset.id
+      track(e, card, 'dragging', (p0, dx, dy, ev) => {
+        const p = { ...p0, x: Math.max(0, p0.x + dx), y: Math.max(0, p0.y + dy) }
+        const q = snap(id, p, { x: ['l', 'r'], y: ['t', 'b'], move: true }, ev)
+        return { ...q, x: Math.max(0, q.x), y: Math.max(0, q.y) }
+      })
+    }
+    function startResize(e, card) {
+      const dir = e.target.dataset.rs
+      const id = card.dataset.id
+      track(e, card, 'resizing', (p0, dx, dy, ev) => {
+        let { x, y, w, h } = p0
+        if (dir.includes('e')) w = Math.max(MIN_W, p0.w + dx)
+        if (dir.includes('s')) h = Math.max(MIN_H, p0.h + dy)
+        if (dir.includes('w')) (w = Math.max(MIN_W, p0.w - dx)), (x = Math.max(0, p0.x + p0.w - w))
+        if (dir.includes('n')) (h = Math.max(MIN_H, p0.h - dy)), (y = Math.max(0, p0.y + p0.h - h))
+        const edges = { x: dir.includes('e') ? ['r'] : dir.includes('w') ? ['l'] : [], y: dir.includes('s') ? ['b'] : dir.includes('n') ? ['t'] : [] }
+        const q = snap(id, { x, y, w, h }, edges, ev)
+        return q.w >= MIN_W && q.h >= MIN_H ? q : { x, y, w, h }
+      })
+    }
+    document.addEventListener('pointerdown', (e) => {
+      const card = e.target.closest?.('#grid > article')
+      if (!card || e.button !== 0) return
+      raise(card.dataset.id)
+      if (zoom) return
+      if (e.target.dataset?.rs) {
+        e.preventDefault()
+        return startResize(e, card)
+      }
+      if (e.target.closest('.bar') && !e.target.closest('button')) {
+        e.preventDefault()
+        startDrag(e, card)
+      }
+    })
+    // Klik dua kali di judul kartu: maksimalkan / kembalikan.
+    document.addEventListener('dblclick', (e) => {
+      const card = e.target.closest?.('#grid > article')
+      if (card && e.target.closest('.bar') && !e.target.closest('button')) expand(card.dataset.id)
+    })
+    function resetLayout() {
+      lay = { order: [], pos: {} }
+      saveLayout()
+      $('grid') && ($('grid')._key = '')
+      render()
+    }
+    // ---------- terminal xterm ----------
+    const terms = {}
+    const autoStarted = new Set()
+    const starting = new Set()
+    const startErrors = new Map()
+    const pendingOutput = new Map()
+    function terminalFrame({ repo, id, data, reset }) {
+      if (repo !== d?.repo) return
+      const term = terms[id]?.term
+      if (!term) {
+        const previous = reset ? '' : pendingOutput.get(id) || ''
+        pendingOutput.set(id, (previous + data).slice(-300000))
+        return
+      }
+      if (reset) term.reset()
+      term.write(data)
+    }
+    function termOf(a) {
+      if (terms[a.id]) return terms[a.id]
+      const box = document.createElement('div')
+      box.className = 'xt'
+      const t = { box, opened: false, q: '' }
+      if (!window.Terminal) {
+        box.innerHTML = '<p class="muted">xterm failed to load. Run npm install in the app folder.</p>'
+        return (terms[a.id] = t)
+      }
+      t.term = new Terminal({
+        fontFamily: "'Cascadia Mono', Consolas, monospace",
+        fontSize: 12.5,
+        lineHeight: 1.15,
+        cursorBlink: true,
+        scrollback: 8000,
+        allowTransparency: true,
+        theme: { background: '#0b0b0c', foreground: '#e4e4e8', cursor: '#90dfd3', selectionBackground: '#2d4a4699', black: '#18181b', brightBlack: '#6f6f78' },
+      })
+      t.fit = new FitAddon.FitAddon()
+      t.term.loadAddon(t.fit)
+      const flush = () => {
+        const data = t.q
+        t.q = ''
+        const ag = d.team.agents.find((x) => x.id === a.id)
+        if (data && ag?.live) act('term', { id: a.id, do: 'input', data }).catch(() => {})
+      }
+      t.term.onData((data) => {
+        t.q += data
+        clearTimeout(t.qt)
+        t.qt = setTimeout(flush, 5)
+      })
+      t.term.onResize(({ cols, rows }) => {
+        clearTimeout(t.rt)
+        t.rt = setTimeout(() => d.team.agents.find((x) => x.id === a.id)?.live && act('term', { id: a.id, do: 'resize', cols, rows }).catch(() => {}), 150)
+      })
+      if (pendingOutput.has(a.id)) {
+        t.term.write(pendingOutput.get(a.id))
+        pendingOutput.delete(a.id)
+      }
+      t.ro = new ResizeObserver(() => {
+        if (!box.isConnected || !box.clientWidth) return
+        if (!t.opened) t.term.open(box), (t.opened = true)
+        try {
+          t.fit.fit()
+        } catch {}
+      })
+      t.ro.observe(box)
+      return (terms[a.id] = t)
+    }
+    function dropTerms(keep) {
+      for (const id of Object.keys(terms))
+        if (!keep.has(id)) {
+          clearTimeout(terms[id].qt)
+          clearTimeout(terms[id].rt)
+          pendingOutput.delete(id)
+          startErrors.delete(id)
+          autoStarted.delete(id)
+          terms[id].ro?.disconnect()
+          terms[id].term?.dispose()
+          delete terms[id]
+        }
+    }
+    async function startTerm(id) {
+      const t = terms[id]
+      if (!t || starting.has(id) || d.team.agents.find(a => a.id === id)?.live) return
+      starting.add(id)
+      autoStarted.add(id)
+      startErrors.delete(id)
+      render()
+      try {
+        await act('term', { id, do: 'open', cols: t.term?.cols || 100, rows: t.term?.rows || 30 })
+        t.term?.focus()
+      } catch (e) {
+        if (terms[id] === t) {
+          startErrors.set(id, e.message)
+          toast(e.message)
+        }
+      } finally {
+        starting.delete(id)
+        if (terms[id] === t) render()
+      }
+    }
+    function stopTerm(id) {
+      if (confirm('Stop the process in this terminal?')) act('term', { id, do: 'kill' })
+    }
+    function renderAgents() {
+      const grid = $('grid')
+      if (loadLayout.repo !== d.repo) loadLayout()
+      const agents = ordered(d.team.agents)
+      dropTerms(new Set(agents.filter((a) => a.kind === 'terminal').map((a) => a.id)))
+      const visible = agents.filter((a) => !zoom || a.id === zoom)
+      const key = visible.map((a) => a.id + ':' + a.kind).join(',') + '|' + zoom
+      if (grid._key !== key) {
+        grid.innerHTML = visible.map(panelSkeleton).join('')
+        grid._key = key
+        stack(grid)
+        setTimeout(() => extent(grid))
+        for (const a of visible)
+          if (a.kind === 'terminal') $('card-' + a.id).querySelector('.tbody').appendChild(termOf(a).box)
+          else $('card-' + a.id).querySelector('textarea').value = drafts[a.id] || ''
+        cache = {}
+      }
+      const before = Object.keys(lay.pos).length
+      place(grid, agents.map((a) => a.id))
+      if (Object.keys(lay.pos).length !== before) saveLayout()
+      for (const a of visible) {
+        const node = $('card-' + a.id)
+        if (!node.classList.contains('dragging') && !node.classList.contains('resizing')) applyPos(node, lay.pos[a.id])
+        node.classList.toggle('zoomed', !!zoom)
+        node.classList.toggle('working', !!(a.busy || a.live))
+        node.querySelector('.bar .dot').className = 'dot ' + (a.kind === 'terminal' ? (a.live ? 'working' : '') : a.status)
+        node.querySelector('.title b').textContent = a.name
+        const meta = node.querySelector('.meta')
+        if (a.kind === 'terminal') {
+          const task = d.team.board.tasks.find((t) => t.agent === a.id && t.status === 'doing')
+          if (!a.live && a.auto !== false && d.pty && !autoStarted.has(a.id)) {
+            autoStarted.add(a.id)
+            const current = terms[a.id]
+            setTimeout(() => { if (terms[a.id] === current) startTerm(a.id) }, 350)
+          }
+          node.querySelector('.bar .dot').className = 'dot ' + (task ? 'working' : a.live ? 'idle' : '')
+          node.querySelector('.title small').textContent = (a.role && d.terminals.find((t) => t.id === a.harness)?.agent ? a.role + ' · ' : '') + (task ? 'task ' + task.id + ' · ' : '') + (a.harness === 'custom' ? a.command : hname(a.harness)) + ' · ' + (a.live ? 'running' : 'stopped')
+          fill(node.querySelector('.pw'), a.live ? btn('stop', 'Stop process', "stopTerm('" + a.id + "')") : btn('power', 'Start', "startTerm('" + a.id + "')"))
+          const waiting = starting.has(a.id)
+          const issue = startErrors.get(a.id) || (a.exitCode ? 'Process exited with code ' + a.exitCode + '. Check the terminal or account settings.' : '')
+          const panel = node.querySelector('.tstart')
+          fill(panel, a.live ? '' : '<div><button type="button" class="btn primary" ' +
+            (waiting ? 'disabled' : '') + '>' + ico('power') + (waiting ? ' Starting…' : ' Start ' + esc(hname(a.harness))) +
+            '</button><p class="' + (issue ? 'err' : 'muted') + '" style="margin-top:8px">' +
+            esc(issue || 'In worktree ' + short(a.worktree) + ' · shared memory on') + '</p></div>')
+          if (!a.live) panel.querySelector('button').onclick = () => startTerm(a.id)
+          meta.textContent = (a.model ? a.model + (a.effort ? ' ' + a.effort : '') + ' · ' : '') + (a.profile ? '@' + label(a.profile).replace(/^claude:/, '') + ' · ' : '') + 'worktree ' + short(a.worktree)
+          continue
+        }
+        const acct = a.harness !== 'codex' ? hname(a.harness) : a.profile ? '@' + label(a.profile) : a.threadProfile ? '@' + label(a.threadProfile) + ' (auto)' : '@auto'
+        node.querySelector('.title small').textContent = a.role + ' · ' + acct
+        const log = node.querySelector('.log')
+        const html =
+          (a.items.length
+            ? a.items.map((x) => itemHtml(a, x)).join('')
+            : '<div class="empty-log">' + (a.id === 'coordinator' ? 'Ask me here to edit code and run tests. Choose Team below to delegate tasks in parallel.' : 'Ready. Give instructions here, or through a team goal.') + '</div>') +
+          (a.busy ? '<div class="typing"><i></i><i></i><i></i>working' + (a.queued ? ' · ' + a.queued + ' queued' : '') + '</div>' : '')
+        const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60
+        if (cache[a.id] !== html) {
+          log.innerHTML = html
+          cache[a.id] = html
+          if (stick) log.scrollTop = log.scrollHeight
+        }
+        fill(node.querySelector('.slot'), a.busy ? btn('stop', 'Stop', "act('stop',{id:'" + a.id + "'})", 'stop') : btn('up', 'Send (Enter)', '', '', 'submit'))
+        meta.textContent =
+          (a.model || (a.harness === 'codex' ? 'default model' : 'model ' + hname(a.harness))) + (a.effort ? ' ' + a.effort : '') + ' · ' + hname(a.harness) + ' · ' +
+          ('worktree ' + short(a.worktree)) + ' · ' + fmtTok(a.tokens.input + a.tokens.output) + ' tokens' + (a.diffStat ? ' · ' + a.diffStat + ' file' : '')
+      }
+    }
+    function renderBoard() {
+      const b = d.team.board
+      const p = b.progress || { total: 0, done: 0, doing: 0, todo: 0, failed: 0, percent: 0, active: [] }
+      const liveOf = (id) => (p.active || []).find((x) => x.id === id)
+      const col = (st, title) =>
+        '<div class="col"><h5>' + title + ' · ' + b.tasks.filter((t) => t.status === st).length + '</h5>' +
+        b.tasks
+          .filter((t) => t.status === st)
+          .map((t) => {
+            const a = d.team.agents.find((x) => x.id === t.agent)
+            const pin = t.agentPin ? d.team.agents.find((x) => x.id === t.agentPin) : null
+            const live = st === 'doing' ? liveOf(t.id) : null
+            return '<div class="card"><b>' + esc(t.id) + ' · ' + esc(t.title) + '</b><span class="muted">' + esc(t.role) + (a ? ' → ' + esc(a.name) : pin ? ' → ' + esc(pin.name) + ' (pinned)' : '') + (t.attempts?.length > 1 ? ' · ' + esc(t.attempts.map(id => d.team.agents.find(x => x.id === id)?.name || id).join(' → ')) : '') + (t.needs.length ? ' · after ' + esc(t.needs.join(', ')) : '') + '</span>' +
+              (live ? '<span class="muted">' + fmtDur(live.elapsed) + (live.last ? ' · ' + esc(live.last) : '') + '</span>' : '') +
+              (t.status === 'doing' || t.status === 'todo' ? '<div class="btns" style="margin-top:6px">' +
+                (t.status === 'doing' && a?.kind === 'terminal' ? '<button type="button" class="btn" onclick="act(\'done\',{task:\'' + attr(t.id) + '\'})">Mark done</button>' : '') +
+                '<button type="button" class="btn" onclick="cancelTask(\'' + attr(t.id) + '\')">Cancel</button></div>' : '') +
+              (t.result ? '<div class="m sm">' + md(t.result) + '</div>' : t.status === 'todo' ? '<p>' + esc(t.prompt || t.detail) + '</p>' : '') + '</div>'
+          })
+          .join('') +
+        '</div>'
+      const log = (b.log || []).slice().reverse()
+      const asks = (b.inbox || []).filter((x) => x.kind === 'ask').slice().reverse()
+      fill(
+        $('view').querySelector('.page'),
+        '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:16px">' +
+          d.team.agents.map(a => '<button class="btn" onclick="agentDialog(\'' + a.id + '\')" title="Agent settings">' +
+          '<span style="color:' + (a.route?.ok ? '#90dfd3' : '#edb978') + '">●</span> ' +
+          esc(a.name) + ' · ' + esc(hname(a.harness)) + ' · ' + esc(a.busy ? 'Working' : a.route?.reason || 'Checking') +
+          (a.model ? ' · ' + esc(a.model) : '') + '</button>').join('') +
+          '<button class="btn" onclick="act(\'refresh\')">Refresh</button></div>' +
+        (b.goal
+          ? '<h2>' + esc(b.goal) + '</h2><p class="muted">' + (b.running ? 'Team is working' : b.finished ? 'Finished ' + new Date(b.finished).toLocaleTimeString('en-GB') : 'Stopped') +
+              ' · ' + p.done + '/' + p.total + ' done · ' + p.doing + ' in progress · ' + p.todo + ' queued' + (p.failed ? ' · ' + p.failed + ' failed' : '') + '</p>' +
+              '<div class="row" style="gap:10px"><span class="mtr" style="flex:1;max-width:420px"><b style="width:' + Math.min(100, p.percent || 0) + '%"></b></span><span class="muted">' + (p.percent || 0) + '%</span></div>' +
+              (b.summary ? '<div class="m">' + md(b.summary) + '</div>' : '') +
+              (b.notice ? '<div class="report"><b>Coordinator update</b><div class="m">' + md(b.notice) + '</div></div>' : '') +
+              (b.error ? '<div class="err">' + esc(b.error) + '</div>' : '') +
+              '<div class="btns">' + (b.running ? '<button type="button" class="btn" onclick="act(\'stop\')">' + ico('stop') + ' Stop team</button>' : '') +
+              '<button type="button" class="btn" onclick="superviseTeam()">' + ico('refresh') + ' Ask coordinator for status</button>' +
+              (!b.running && b.tasks.some((t) => t.status !== 'done') ? '<button type="button" class="btn" onclick="act(\'retry\')">' + ico('refresh') + ' Resume unfinished tasks</button>' : '') +
+              '<button type="button" class="btn primary" onclick="mergeAgents()" ' + (b.running ? 'disabled' : '') + '>' + ico('merge') + ' Merge all into project</button></div>' +
+              '<div class="cols">' + col('todo', 'Queued') + col('doing', 'In progress') + col('done', 'Done') + col('failed', 'Failed') + '</div>' +
+              (asks.length ? '<div class="report"><b>Messages for the coordinator</b><div class="feed">' + asks.slice(0, 6).map((x) => '<div><b>' + esc(x.from) + '</b> <span class="muted">' + (x.task ? esc(x.task) + ' · ' : '') + new Date(x.at).toLocaleTimeString('en-GB') + (x.read ? ' · answered' : ' · waiting') + '</span>\n' + esc(x.text) + '</div>').join('') + '</div></div>' : '') +
+              '<h3 style="margin-top:20px">Orchestrator activity</h3><div class="feed" id="orchlog">' + (log.length
+                ? log.slice(0, 30).map((x) => '<div><b>' + new Date(x.at).toLocaleTimeString('en-GB') + '</b> <span class="muted">' + esc(x.kind || '') + '</span>\n' + esc(x.text) + '</div>').join('')
+                : '<p class="muted">No coordinator actions yet. The coordinator steps in when an agent asks a question, work fails or the board stalls. Type in the Team box at the bottom to steer it while it runs.</p>') + '</div>' +
+              (b.report ? '<div class="report"><b>Coordinator report</b><div class="m">' + md(b.report) + '</div></div>' : '')
+          : '<div class="empty"><h1>No team tasks yet</h1><p>Write a goal in the box below with the <b>Team</b> target. The coordinator splits it into tasks; agents on different accounts and harnesses work on them in parallel and share notes through shared memory.</p></div>'),
+      )
+    }
+    function renderMemory() {
+      const page = $('view').querySelector('.page')
+      if (!page._mem) {
+        page.innerHTML =
+          '<div class="memwrap"><div><div class="row"><div><h2>Shared memory</h2><p class="muted">Read by every agent on every turn, across accounts and harnesses. Agents also write their findings here.</p></div><div class="btns" style="margin:0"><button type="button" class="btn" onclick="loadMemory(true)">' + ico('refresh') + ' Reload</button><button type="button" class="btn primary" onclick="saveMemory()">Save</button></div></div><textarea id="memText" spellcheck="false" oninput="memDirty=true"></textarea><p class="muted" id="memPath"></p></div><div><h2>Team activity</h2><div class="feed" id="feed"></div></div></div>'
+        page._mem = true
+        loadMemory(true)
+      }
+      fill('memPath', esc(d.team.memFile))
+      fill('feed', d.team.activity.slice().reverse().map((x) => '<div><b>' + esc(x.agent) + '</b> <span class="muted">' + new Date(x.at).toLocaleTimeString('en-GB') + '</span>\n' + esc(x.text) + '</div>').join('') || '<p class="muted">No activity yet.</p>')
+      if (!memDirty && Date.now() - (loadMemory.t || 0) > 4000) loadMemory()
+    }
+    async function loadMemory(force) {
+      if (memDirty && !force) return
+      loadMemory.t = Date.now()
+      const v = await act('memory')
+      if ($('memText') && (force || !memDirty)) {
+        $('memText').value = v.text
+        memDirty = false
+      }
+    }
+    async function saveMemory() {
+      await act('memory', { text: $('memText').value })
+      memDirty = false
+      toast('Shared memory saved')
+    }
+    function renderDock() {
+      const f = $('dock')
+      f.hidden = !d.repo
+      if (!d.repo) return
+      if (!f._built) {
+        const chip = (id, icon, title, on) => '<label class="chip" id="chip-' + id + '" title="' + title + '">' + ico(icon) + '<select id="' + id + '" aria-label="' + title + '" onchange="' + on + '"></select></label>'
+        f.innerHTML =
+          '<textarea id="prompt" rows="1" maxlength="20000" autocomplete="off" oninput="grow(this)" onkeydown="enterSend(event)"></textarea><div class="dockbar">' +
+          chip('target', 'users', 'Send to the team or one card', 'setTarget(this.value)') +
+          chip('optProfile', 'user', 'Account', "setOpt('profile',this.value)") +
+          chip('optModel', 'cpu', 'Model', "setOpt('model',this.value)") +
+          chip('optEffort', 'gauge', 'Effort', "setOpt('effort',this.value)") +
+          chip('optSkill', 'spark', 'Skill', "setOpt('skill',this.value)") +
+          '<span class="grow"></span><span id="quota"></span><span id="hint"></span><span id="sendSlot"></span></div>'
+        f.onsubmit = submitDock
+        f._built = true
+      }
+      const agents = d.team.agents
+      if (target && !agents.some((a) => a.id === target)) target = ''
+      fill('target', option('', 'Team · coordinator + board', target) + agents.map((a) => option(a.id, (a.kind === 'terminal' ? '› ' : '') + a.name + (a.kind === 'terminal' ? ' (terminal)' : a.harness !== 'codex' ? ' · ' + hname(a.harness) : ''), target)).join(''))
+      $('target').value = target
+      $('chip-target').classList.toggle('set', !!target)
+      const tgt = agents.find(a => a.id === target)
+      const owner = tgt || agents.find(a => a.id === 'coordinator')
+      const codex = owner?.harness === 'codex' && owner.kind !== 'terminal'
+      const profile = opts.profile || owner?.profile
+      const choices = availableModels(profile)
+      for (const k of ['Profile', 'Model', 'Effort']) $('chip-opt' + k).style.display = codex ? '' : 'none'
+      $('chip-optSkill').style.display = owner?.kind === 'terminal' ? 'none' : ''
+      if (opts.model && choices.length && !choices.some(m => m.id === opts.model)) opts.model = opts.effort = ''
+      if (opts.profile && !Object.hasOwn(d.profiles, opts.profile)) opts.profile = ''
+      if (opts.skill && !d.skills.some((s) => s.id === opts.skill)) opts.skill = ''
+      fill('optProfile', option('', target ? 'Agent account' : 'Coordinator account', opts.profile) + Object.entries(d.profiles).map(([n, ok]) => option(n, label(n) + (ok ? '' : ' · not signed in'), opts.profile)).join(''))
+      fill('optModel', option('', target ? 'Agent model' : 'Coordinator model', opts.model) + choices.map((m) => option(m.id, m.name, opts.model)).join(''))
+      fill('optEffort', option('', 'Agent effort', opts.effort) + effortList(opts.model || (!opts.profile ? owner?.model : ''), profile).map((e) => option(e, e[0].toUpperCase() + e.slice(1), opts.effort)).join(''))
+      fill('optSkill', option('', 'No skill', opts.skill) + d.skills.map((s) => option(s.id, s.name, opts.skill)).join(''))
+      for (const k of ['profile', 'model', 'effort', 'skill']) {
+        const id = 'opt' + k[0].toUpperCase() + k.slice(1)
+        $(id).value = opts[k] || ''
+        $('chip-' + id).classList.toggle('set', !!opts[k])
+      }
+      syncPickers(f)
+      $('prompt').placeholder = tgt?.kind === 'terminal' ? 'Type for terminal ' + tgt.name + ' (sent with Enter)…' : tgt ? 'Ask ' + tgt.name + ' to do something…' : d.team.board.running ? 'Steer the coordinator: question, new priority, or a change of plan…' : 'Goal for the team. The coordinator splits it across agents working in parallel…'
+      const stop = tgt ? tgt.busy : d.team.board.running
+      fill('sendSlot', stop ? '<button type="button" class="send stop" title="Stop" onclick="act(\'stop\',' + (tgt ? "{id:'" + tgt.id + "'}" : '{}') + ')">' + ico('stop') + '</button>' : '<button class="send" title="Send (Enter)">' + ico('up') + '</button>')
+      const working = agents.filter((a) => a.busy).length
+      const tp = d.team.board.progress
+      fill('hint', tp && tp.total ? tp.done + '/' + tp.total + ' done' + (tp.doing ? ' · ' + tp.doing + ' working' : '') : working ? working + ' working' : agents.filter(a => a.id !== 'coordinator' && a.route?.ok).length + ' available workers')
+      const acct = opts.profile || owner?.profile || owner?.threadProfile || Object.keys(d.profiles).find((n) => d.profiles[n] && !d.limits[n]?.reached) || Object.keys(d.profiles)[0]
+      const lim = codex && d.limits[acct]?.primary
+      fill('quota', lim ? '<span class="mtr ' + heat(lim.used) + '"><b style="width:' + Math.min(100, lim.used) + '%"></b></span>' + esc(label(acct)) + ' · ' + winName(lim.minutes) + ' ' + Math.round(lim.used) + '%' : '')
+    }
+    function render() {
+      if (!d) return
+      controls()
+      fill('notice', d.auth || d.error ? '<span>' + esc(d.auth || d.error) + '</span>' + btn('close', 'Close', "act('dismiss')") : '')
+      if ($('auth')) $('auth').textContent = d.auth
+      accList()
+      const view = $('view')
+      if (!d.repo) {
+        view._tab = -1
+        fill(view, '<div class="empty">' + ico('star') + '<h1>Start in Workspace</h1><p>Open a Git project, sign in to one or more accounts, then give the team a goal. Agents on Codex, OpenCode and other harnesses work in parallel in their own worktrees and share memory.</p><div class="btns" style="justify-content:center"><button class="btn primary" onclick="openProject()">' + ico('folder') + ' Open Git project</button><button class="btn" onclick="accounts()">Manage accounts</button></div></div>')
+        renderDock()
+        return
+      }
+      if (view._tab !== tab) {
+        view._tab = tab
+        view._html = ''
+        view.innerHTML = tab === 0 ? '<div id="grid"></div>' : '<div class="page"></div>'
+      }
+      if (tab === 0) renderAgents()
+      else if (tab === 1) renderBoard()
+      else renderMemory()
+      renderDock()
+    }
+
+    // ---------- interaksi ----------
+    function setTab(n) {
+      tab = n
+      zoom = ''
+      render()
+    }
+    function expand(id) {
+      zoom = zoom === id ? '' : id
+      render()
+    }
+    function focusAgent(id) {
+      tab = 0
+      zoom = id
+      if (innerWidth < 1100) $('side').hidden = true
+      setTarget(id)
+    }
+    function cycle() {
+      cols = cols === 3 ? 2 : cols === 2 ? 1 : cols === 1 ? 4 : 3
+      localStorage.setItem('workspace.cols', cols)
+      resetLayout()
+    }
+    function toggleSide() {
+      $('side').hidden = !$('side').hidden
+      render()
+    }
+    function setTarget(v) {
+      target = v
+      opts = {}
+      localStorage.removeItem('workspace.opts')
+      localStorage.setItem('workspace.target', v)
+      render()
+      $('prompt')?.focus()
+    }
+    function setOpt(k, v) {
+      opts[k] = v
+      if (k === 'profile') opts.model = opts.effort = ''
+      if (k === 'model') opts.effort = ''
+      localStorage.setItem('workspace.opts', JSON.stringify(opts))
+      render()
+    }
+    function enterSend(e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault()
+        e.target.form.requestSubmit()
+      }
+    }
+    async function submitDock(e) {
+      e.preventDefault()
+      const ta = $('prompt'),
+        msg = ta.value.trim()
+      if (!msg) return
+      ta.value = ''
+      grow(ta)
+      try {
+        const agent = d.team.agents.find(a => a.id === (target || 'coordinator'))
+        const selection = agent?.kind === 'terminal' ? {} : agent?.harness === 'codex' ? opts : { skill: opts.skill }
+        if (target) await act('chat', { id: target, prompt: msg, options: selection })
+        else {
+          const running = d.team.board.running
+          await act('team', { prompt: msg, options: selection })
+          toast(running ? 'Sent to the coordinator. It will steer the team and answer on the Board tab.' : 'The coordinator is planning. Follow along on the Board tab or in the cards.')
+        }
+      } catch (err) {
+        ta.value = msg
+        throw err
+      }
+    }
+    async function cancelTask(id) {
+      if (confirm('Cancel task ' + id + '?')) await act('cancel', { task: id })
+    }
+    async function superviseTeam() {
+      toast('Asking the coordinator for a progress update…')
+      const r = await act('supervise')
+      if (r.progress) toast(r.progress.done + '/' + r.progress.total + ' done · ' + r.progress.doing + ' in progress · ' + r.progress.todo + ' queued' + (r.notice ? ' · ' + r.notice : ''))
+    }
+    async function sendTo(e, id) {
+      e.preventDefault()
+      const ta = e.target.querySelector('textarea'),
+        msg = ta.value.trim()
+      if (!msg) return
+      ta.value = ''
+      drafts[id] = ''
+      grow(ta)
+      try {
+        await act('chat', { id, prompt: msg })
+      } catch (err) {
+        ta.value = msg
+        drafts[id] = msg
+        throw err
+      }
+    }
+    async function quitApp() {
+      if (!confirm('Quit the Workspace server?')) return
+      await act('quit')
+      stream.close()
+      document.body.innerHTML = '<div class="empty"><h1>Workspace closed</h1><p>You can close this window.</p></div>'
+    }
+    let picker = null
+    function dismissPicker(restore = false) {
+      if (!picker) return
+      const { panel, trigger, observer } = picker
+      picker = null
+      observer.disconnect()
+      trigger.setAttribute('aria-expanded', 'false')
+      trigger.removeAttribute('aria-controls')
+      trigger.removeAttribute('aria-activedescendant')
+      panel.remove()
+      if (restore && trigger.isConnected) trigger.focus({ preventScroll: true })
+    }
+    function pickerTitle(field) {
+      return field.getAttribute('aria-label') || field.parentElement.querySelector('label')?.firstChild?.textContent.trim() || field.name
+    }
+    function syncPickers(root) {
+      if (!HTMLElement.prototype.showPopover) return
+      if (picker && !picker.trigger.isConnected) dismissPicker()
+      for (const field of root.querySelectorAll('select')) {
+        let button = field._picker
+        if (!button) {
+          button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'pick-trigger'
+          button.append(document.createElement('span'))
+          button.setAttribute('aria-haspopup', 'listbox')
+          button.setAttribute('aria-expanded', 'false')
+          field._picker = button
+          field.hidden = true
+          field.after(button)
+          button.onclick = () => openPicker(field, button)
+          button.onkeydown = e => {
+            if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+              e.preventDefault()
+              openPicker(field, button)
+            }
+          }
+          const chip = field.closest('.chip')
+          if (chip) chip.onclick = e => {
+            if (!button.contains(e.target)) { e.preventDefault(); button.click() }
+          }
+        }
+        const name = field.selectedOptions[0]?.label || pickerTitle(field)
+        if (button.firstChild.textContent !== name) button.firstChild.textContent = name
+        button.disabled = field.disabled
+        button.title = name
+        button.setAttribute('aria-label', pickerTitle(field) + ', ' + name)
+      }
+      for (const field of root.querySelectorAll('input[list]')) {
+        field.dataset.list = field.getAttribute('list')
+        field.removeAttribute('list')
+        field.setAttribute('role', 'combobox')
+        field.setAttribute('aria-autocomplete', 'list')
+        field.setAttribute('aria-expanded', 'false')
+        field.setAttribute('aria-label', pickerTitle(field))
+        field.onclick = () => { if (picker?.trigger !== field) openPicker(field, field) }
+        field.oninput = () => {
+          if (picker?.trigger !== field) openPicker(field, field)
+          picker?.filter(field.value)
+        }
+        field.onkeydown = e => {
+          if (!picker && e.key === 'ArrowDown') { e.preventDefault(); openPicker(field, field) }
+        }
+      }
+    }
+    function openPicker(field, trigger) {
+      const same = picker?.trigger === trigger
+      dismissPicker()
+      if (same || field.disabled) return
+      const editable = trigger === field
+      const source = editable ? $(field.dataset.list) : field
+      const anchor = trigger.closest('.chip') || trigger
+      const title = field.id === 'target' ? 'Send to' : pickerTitle(field)
+      const panel = document.createElement('div')
+      panel.className = 'picker'
+      panel.popover = 'manual'
+      panel.innerHTML = '<div class="picker-head"><span></span><small></small></div><input type="search" autocomplete="off"><div class="picker-list" role="listbox" id="pick-options" tabindex="-1"></div>'
+      const search = panel.querySelector('input')
+      const list = panel.lastChild
+      list.setAttribute('aria-label', title)
+      panel.querySelector('span').textContent = title
+      search.hidden = editable || source.options.length < 8
+      search.placeholder = 'Search ' + title.toLowerCase() + '…'
+      search.setAttribute('aria-label', search.placeholder)
+      search.setAttribute('role', 'combobox')
+      search.setAttribute('aria-expanded', 'true')
+      search.setAttribute('aria-controls', list.id)
+      const focus = editable ? field : search.hidden ? list : search
+      trigger.setAttribute('aria-expanded', 'true')
+      trigger.setAttribute('aria-controls', list.id)
+      ;(field.closest('dialog') || document.body).append(panel)
+      panel.showPopover()
+      let rows = [], index = -1, query = ''
+      function position() {
+        const r = anchor.getBoundingClientRect()
+        const above = r.top - 15, below = innerHeight - r.bottom - 15
+        const up = below < 315 && above > below
+        const width = Math.min(innerWidth - 16, Math.max(r.width, editable || !search.hidden ? 315 : 230))
+        Object.assign(panel.style, {
+          width: width + 'px', left: Math.max(8, Math.min(innerWidth - width - 8, r.left)) + 'px',
+          maxHeight: Math.min(390, Math.max(100, up ? above : below)) + 'px',
+          bottom: up ? innerHeight - r.top + 6 + 'px' : 'auto',
+          top: up ? 'auto' : r.bottom + 6 + 'px',
+        })
+      }
+      function highlight(i, scroll = true) {
+        list.children[index]?.classList.remove('active')
+        index = i
+        const item = list.children[i]
+        if (!item) { focus.removeAttribute('aria-activedescendant'); return }
+        item.classList.add('active')
+        focus.setAttribute('aria-activedescendant', item.id)
+        if (scroll) item.scrollIntoView({ block:'nearest' })
+      }
+      function choose(i) {
+        const row = rows[i]
+        if (!row || row.disabled) return
+        dismissPicker(true)
+        if (field.value === row.value) return
+        field.value = row.value
+        if (!editable) field.dispatchEvent(new Event('input', { bubbles:true }))
+        field.dispatchEvent(new Event('change', { bubbles:true }))
+        if (field.isConnected && !editable) syncPickers(field.closest('form'))
+      }
+      function filter(value) {
+        query = value.trim().toLowerCase()
+        rows = Array.from(source.options).filter(o => (o.label || o.value).toLowerCase().includes(query))
+        panel.querySelector('small').textContent = query ? rows.length + ' / ' + source.options.length : rows.length
+        const fragment = document.createDocumentFragment()
+        for (const [i, row] of rows.entries()) {
+          const el = document.createElement('div')
+          el.id = 'pick-row-' + i
+          el.className = 'picker-item'
+          el.setAttribute('role', 'option')
+          el.setAttribute('aria-selected', row.value === field.value)
+          el.setAttribute('aria-disabled', row.disabled)
+          el.textContent = row.label || row.value
+          el.onpointermove = () => { if (!row.disabled && index !== i) highlight(i, false) }
+          el.onclick = () => choose(i)
+          fragment.append(el)
+        }
+        list.replaceChildren(fragment)
+        if (!rows.length) list.innerHTML = '<div class="picker-empty">' + (source.options.length ? 'No matches' : 'No suggestions yet') + '</div>'
+        let selected = rows.findIndex(o => !o.disabled && o.value === field.value)
+        if (selected < 0 && !editable) selected = rows.findIndex(o => !o.disabled)
+        list.scrollTop = 0
+        position()
+        highlight(selected)
+      }
+      const observer = new MutationObserver(() => filter(query))
+      observer.observe(source, {childList:true})
+      picker = { panel, trigger, observer, filter, position, key(e) {
+        if (e.isComposing) return
+        if (e.key === 'Tab') { dismissPicker(true); return }
+        if (e.key === 'Escape') dismissPicker(true)
+        else if (e.key === 'Enter') {
+          if (index >= 0) choose(index)
+          else if (editable) dismissPicker(true)
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          const step = e.key === 'ArrowDown' ? 1 : -1
+          let i = index < 0 && step === -1 ? 0 : index
+          for (let n = 0; n < rows.length; n++) {
+            i = (i + step + rows.length) % rows.length
+            if (!rows[i].disabled) { highlight(i); break }
+          }
+        } else if (focus === list && e.key.length === 1) {
+          const i = rows.findIndex(o => !o.disabled && o.label.toLowerCase().startsWith(e.key.toLowerCase()))
+          if (i >= 0) highlight(i)
+        } else return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+      search.oninput = () => filter(search.value)
+      list.onmousedown = e => e.preventDefault()
+      filter('')
+      focus.focus({preventScroll:true})
+    }
+    document.addEventListener('pointerdown', e => {
+      if (!picker || picker.panel.contains(e.target)) return
+      const anchor = picker.trigger.closest('.chip') || picker.trigger
+      if (!anchor.contains(e.target)) dismissPicker()
+    }, true)
+    document.addEventListener('keydown', e => picker?.key(e), true)
+    document.addEventListener('scroll', e => {
+      if (picker && !picker.panel.contains(e.target)) dismissPicker()
+    }, true)
+    addEventListener('resize', () => requestAnimationFrame(() => picker?.position()))
+    modal.addEventListener('close', () => dismissPicker())
+    matchMedia('(max-width: 1100px)').addEventListener('change', e => {
+      if (e.matches) $('side').hidden = true
+    })
+
+    $('side').hidden = innerWidth < 1100
+    addEventListener('resize', render)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.open && zoom) {
+        zoom = ''
+        render()
+      }
+    })
+    const stream = new EventSource('/events/' + token)
+    stream.addEventListener('terminal', e => terminalFrame(JSON.parse(e.data)))
+    stream.onmessage = (e) => {
+      online = true
+      const next = JSON.parse(e.data)
+      if (d && next.repo !== d.repo) {
+        dropTerms(new Set())
+        pendingOutput.clear()
+        autoStarted.clear()
+        starting.clear()
+        startErrors.clear()
+        drafts = {}
+        zoom = ''
+        cache = {}
+        memDirty = false
+        $('view')._tab = -2
+      }
+      d = next
+      render()
+    }
+    stream.onerror = () => {
+      online = false
+      toast('Connection lost. Check the Workspace server.')
+    }
+  </script>
+</html>

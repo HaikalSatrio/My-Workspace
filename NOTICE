@@ -1,0 +1,10 @@
+Workspace / AstraFactory
+Copyright 2026 Haikal Satrio
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+Bundled third-party components:
+- GitHub CLI (github/bin/gh.exe), Copyright GitHub, Inc., licensed under the MIT License.
+  License text: github/LICENSE
+- Node.js packages installed via npm (node_modules), under their respective licenses.
