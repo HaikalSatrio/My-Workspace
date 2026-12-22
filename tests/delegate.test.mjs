@@ -47,7 +47,6 @@ test('Delegation blocks parse from XML, fenced and DELEGATE lines and are remove
 
 test('Coordinator chat delegates work to another structured agent and cleans its visible reply', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-del-'))
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const team = new Team({
     repo: repoIn(tmp),
     home: path.join(tmp, 'home'),
@@ -56,7 +55,10 @@ test('Coordinator chat delegates work to another structured agent and cleans its
     readiness: () => ({ ok: true, reason: 'Ready' }),
     superviseEvery: 0,
   })
-  t.after(() => team.close())
+  t.after(() => {
+    team.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
   const [coord, planner] = team.agents
   planner.name = 'planner'
   team.agents = [coord, planner]
@@ -92,7 +94,6 @@ test('Coordinator chat delegates work to another structured agent and cleans its
 
 test('Coordinator delegates a prompt into an already-open OpenCode planner terminal', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-del-term-'))
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const clis = [{ id: 'opencode', name: 'OpenCode', agent: true }]
   const team = new Team({
     repo: repoIn(tmp),
@@ -102,7 +103,10 @@ test('Coordinator delegates a prompt into an already-open OpenCode planner termi
     readiness: () => ({ ok: true, reason: 'Ready' }),
     superviseEvery: 0,
   })
-  t.after(() => team.close())
+  t.after(() => {
+    team.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
   const coord = team.agents.find((a) => a.id === 'coordinator')
   const planner = {
     ...team.blank('planner', 'Engineering', 'planner'),
@@ -144,7 +148,6 @@ test('Coordinator delegates a prompt into an already-open OpenCode planner termi
 
 test('Plan can pin a task to the named worker so its prompt is sent to that agent', async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-del-pin-'))
-  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
   const clis = [{ id: 'opencode', name: 'OpenCode', agent: true }]
   const team = new Team({
     repo: repoIn(tmp),
@@ -154,7 +157,10 @@ test('Plan can pin a task to the named worker so its prompt is sent to that agen
     readiness: () => ({ ok: true, reason: 'Ready' }),
     superviseEvery: 0,
   })
-  t.after(() => team.close())
+  t.after(() => {
+    team.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
   const coord = team.agents.find((a) => a.id === 'coordinator')
   // Dua kandidat role sama: "qa" lebih dulu, "planner" dipatok lewat nama.
   const qa = team.blank('qa', 'Engineering', 'qa')

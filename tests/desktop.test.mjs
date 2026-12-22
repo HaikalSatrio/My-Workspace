@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import A from 'node:assert/strict'
-import { buildDesktop } from '../desktop.mjs'
+import { buildDesktop, terminalPermissions } from '../desktop.mjs'
 import { git } from '../workspace.mjs'
 import { plan } from '../engine.mjs'
 import fs from 'node:fs'
@@ -68,4 +68,15 @@ test('Pindah akun dan model bawaan saat kuota habis', async () => {
   const { answer } = await pool.ask({ id: 'j', slot: 0, epoch: 0 }, 'Manajer', 'p', new AbortController().signal)
   A.deepEqual(answer, { ok: true })
   A.deepEqual(seen, ['default:x', 'satu:x', 'satu:-'])
+})
+
+test('Project authorization configures supported terminals without changing custom commands', () => {
+  A.deepEqual(terminalPermissions('codex',false), ['-s','workspace-write','-a','on-request'])
+  const args = terminalPermissions('codex',true)
+  A.deepEqual(args.slice(0,4), ['-s','workspace-write','-a','never'])
+  A.equal(args.filter(x => x.includes('approval_mode')).length,8)
+  A.deepEqual(terminalPermissions('opencode',true), ['--auto'])
+  A.deepEqual(terminalPermissions('opencode',false), [])
+  A.ok(terminalPermissions('claude',true).includes('dontAsk'))
+  A.deepEqual(terminalPermissions('custom',true), [])
 })

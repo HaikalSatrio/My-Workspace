@@ -13,7 +13,7 @@ Workspace solves that:
 - **Parallel execution** — independent tasks run simultaneously across different agents, models, and accounts.
 - **Isolation by default** — every agent works in its own git worktree and branch. Your project files change only when you merge.
 - **Active coordination** — a Coordinator splits a goal into tasks, delegates them, answers agent questions (`ASK:`), retries failures, and reports progress.
-- **Shared context** — all agents read and write the same `MEMORY.md` on every turn.
+- **Shared memory** uses scoped SQLite notes, agent inboxes, file reservations and task checkpoints.
 - **One control surface** — task board, agent cards, real terminals, account limits, and shared memory in one UI.
 
 ## Screenshots
@@ -43,14 +43,17 @@ For development, run `npm install` and `npm start`. The UI is in English; the te
 1. You send one goal to the **Team**.
 2. The **Coordinator** turns it into tasks on the **Board**.
 3. Ready tasks are dispatched to matching agents; independent tasks run in parallel, dependent tasks wait for their prerequisites.
-4. Each agent works in its own worktree and branch (`workspace/<name>-xxxx`), sharing notes through `MEMORY.md`.
-5. Review changes per agent with **View changes**, then **Merge** or **Merge all into project**. A merge is aborted if it would conflict; your working tree must be clean of tracked changes.
+4. Each agent works in its own worktree and branch (`workspace/<name>-xxxx`), sharing notes and messages through the Memory tab.
+5. On a completed board, **Merge & Push** integrates the recorded task commits and pushes the current branch to the same branch name on its upstream remote (default `origin`). It includes local commits already on that branch. Requires Git 2.38+ and a clean tracked working tree. Conflicts stop before the branch moves. If push fails, retry after resolving remote access or divergence. No force push.
+6. For local integration only, review changes per agent with **View changes**, then **Merge** or **Merge all into project**. A merge is aborted if it would conflict; your working tree must be clean of tracked changes.
 
 ### Coordinator
 
 - Writes a task-specific prompt and can assign a worker by name or role.
 - Delegates directly from chat using `<delegate agent="NAME">prompt</delegate>` (or `DELEGATE NAME: ...`). The prompt is sent to that agent's card, logged, and removed from the visible reply.
 - Receives agent questions written as `ASK: ...` and answers or reassigns work.
+- Can recruit up to three extra workers per board for queued tasks. Independent tasks also trigger recruitment when all available workers are assigned in the same scheduling pass.
+- Workers retry ordinary failures and explicit `FAILED:` reports up to twice with the error in their next prompt.
 - Can message agents, add/retry/stop/cancel tasks, record notes, and publish a report.
 - Supervises after planning, on questions or failures, on new user direction, when the board stalls, and periodically (`superviseEvery`, default 45000 ms; `maxSuperviseRounds` default 24; `maxStalledRounds` default 1).
 
@@ -63,7 +66,21 @@ For development, run `npm install` and `npm start`. The UI is in English; the te
 
 ### Shared memory and hooks
 
-`MEMORY.md` lives in `%LOCALAPPDATA%\Astra\memory\<project-hash>\MEMORY.md` and is shown/edited in the **Memory** tab. The storage layer can be replaced without changing the file format or CLI protocol:
+Open **Memory** to add notes, send messages or check handovers. The local SQLite database is stored at `%LOCALAPPDATA%\Astra\workspace-memory.sqlite`. Project records are separated by repository path. Keep this database private. It contains plaintext notes and previous versions, including copies of Markdown. Never store credentials.
+
+- **Notes** supports full-text search and filters. Choose project for general context, knowledge for reusable findings, decision for rationale, or contract for interfaces. Working notes apply to the current board run. Division and agent scopes limit automatic context and MCP retrieval to matching recipients. The local operator can inspect all scopes. Only the operator can create global preferences shared across projects.
+- **Messages** records the sender, recipient, priority, task and delivery status. Pending messages can be read with the inbox tool or in the next agent turn. Sending a note here does not launch a new model request. Routed items went through the existing coordinator channel. Acknowledged items were explicitly marked as read.
+- **Checkpoints** shows task starts, progress, retries, handovers and completion with Git references. The next worker receives dependency results and the most recent progress. Choose **Board** and **Resume unfinished tasks** after reviewing an interrupted run.
+- **History** shows revisions. Restore creates another version. Saving an out-of-date version is rejected. Use the same scope and title for each decision or interface to detect competing edits.
+- **Markdown** preserves the original `MEMORY.md` and terminal completion protocol. Search and context use SQLite FTS5. Automatic retrieval is bounded. To enable optional semantic search, set `WORKSPACE_EMBED_MODEL` to a compatible locally installed Ollama model before launch. When requested, Workspace sends the query and up to 200 accessible notes to the local Ollama service and caches vectors by revision. No model is downloaded.
+
+The planner lists paths in `files`. The scheduler sequences overlapping paths, reserves them during board tasks and checks for other active owners before committing. Reservations coordinate participating board agents. They cannot block unrelated external editors. Git worktrees remain isolated and the user decides when to merge.
+
+The local `workspace_memory` MCP server provides roster, search, remember, send, inbox, acknowledge, reserve and checkpoint. Workspace configures it per session for Codex, ACP, OpenCode CLI and Claude Code CLI. Client support and tool permissions vary. Codex structured sessions can use these eight local memory tools automatically. Restart existing CLI sessions to pick up the new tools. Agents without MCP can still read the task context and append notes to Markdown.
+
+When a worker explicitly calls checkpoint with `snapshot=true`, it authorizes transfer of its reviewed changes. During provider failure Workspace checks the same task base, file reservations and diff digest before creating a local checkpoint commit for the replacement worker. Only unstaged changes to existing, non-restricted text files are eligible. Changed snapshots, new files, unresolved conflicts and unverified changes require review. A checkpoint never pushes or merges into the original project.
+
+The Markdown adapter remains available for custom integrations.
 
 ```js
 new Team({
@@ -142,3 +159,11 @@ Errors from the desktop launcher are logged to `%LOCALAPPDATA%\Astra\workspace-*
 ## License
 
 Copyright 2026 Haikal Satrio. Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled third-party components include GitHub CLI (MIT, `github/LICENSE`) and npm packages in `node_modules`.
+
+## Pengaturan token
+
+Buka **Tokens** di samping Skill. Balanced menjadi pilihan awal untuk setiap proyek. Eco, Balanced, dan Maximum menargetkan sekitar 500, 1.500, dan 4.000 token konteks tambahan dengan perkiraan tiga karakter per token. Prompt, skill, pesan penting, checkpoint, dan keluaran alat dapat menambah jumlah tersebut. Sesi terstruktur hanya melewati bagian yang sudah dikirim dengan sukses. Workspace menyegarkan konteks secara berkala dan saat sesi berubah.
+
+Eco dan Balanced bisa langsung mengirim perintah sederhana seperti “Ubah warna tombol login menjadi biru” ke satu agen Frontend yang siap jika opsi koordinator tidak dipilih secara eksplisit. Maximum memakai perencanaan biasa. Persetujuan merge tetap diperlukan.
+
+Batas opsional berlaku per tujuan tim, per agen per hari, atau per proyek per hari. Nilai 0 berarti tanpa batas. Penghitungan dimulai sejak fitur aktif dan memakai laporan penyedia, termasuk input cache. Selama tim berjalan, aktivitas proyek lain dalam proyek yang sama ikut dihitung. Batas diperiksa sebelum permintaan berikutnya. Permintaan paralel dapat melampaui batas. Terminal CLI dan penyedia yang tidak melaporkan token tidak dapat diukur.

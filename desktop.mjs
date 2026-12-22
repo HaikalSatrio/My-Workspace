@@ -1,3 +1,4 @@
+import { memoryCall } from './memory-bridge.mjs'
 import { modelList, route, supports } from './orchestration.mjs'
 // Server lokal Workspace: antarmuka web + tim agen Codex (lihat team.mjs).
 import fs from 'node:fs'
@@ -86,6 +87,19 @@ export function loginClaude(env) {
     windowsVerbatimArguments: true,
     stdio: 'ignore',
   })
+}
+
+export function terminalPermissions(id, enabled) {
+  if (id === 'codex') {
+    const tools = ['roster','search','inbox','send','remember','checkpoint','reserve','acknowledge']
+    return ['-s', 'workspace-write', '-a', enabled ? 'never' : 'on-request',
+      ...(enabled ? tools.flatMap(name => ['-c', 'mcp_servers.workspace_memory.tools.' + name + '.approval_mode="approve"']) : [])]
+  }
+  if (id === 'opencode') return enabled ? ['--auto'] : []
+  if (id === 'claude') return enabled
+    ? ['--permission-mode', 'dontAsk', '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'mcp__workspace_memory']
+    : ['--permission-mode', 'acceptEdits']
+  return []
 }
 
 export function buildDesktop({
@@ -302,26 +316,28 @@ export function buildDesktop({
       Object.assign(env, profileEnv(prof))
       args = [
         ...config(prof),
+        '-c', 'mcp_servers.workspace_memory.command=' + JSON.stringify(ctx.memory.command),
+        '-c', 'mcp_servers.workspace_memory.args=' + JSON.stringify(ctx.memory.args),
         '-c', 'developer_instructions=' + JSON.stringify(ctx.text + '\nShared memory: ' + ctx.memFile),
         '-c', 'sandbox_workspace_write.writable_roots=' + JSON.stringify([ctx.memDir]),
         ...(process.platform === 'win32' ? ['-c', 'windows.sandbox="unelevated"'] : []),
         // Mode "Auto" Codex: tulis di worktree (sandbox), tanya bila perlu keluar sandbox.
         // Percayai worktree kartu ini (hanya untuk sesi ini, tidak ditulis ke config.toml) agar tidak muncul dialog Trust.
         ...(ctx.cwd && !/['\n]/.test(ctx.cwd) ? ['-c', "projects={ '" + ctx.cwd.toLowerCase() + "' = { trust_level = \"trusted\" } }"] : []),
-        '-s', 'workspace-write',
-        '-a', 'on-request',
+        ...terminalPermissions(preset.id, ctx.autoAuthorize),
         ...(a.model ? ['-m', a.model] : []),
         ...(a.effort ? ['-c', 'model_reasoning_effort=' + JSON.stringify(a.effort)] : []),
       ]
     } else if (preset.id === 'opencode') {
-      env.OPENCODE_CONFIG_CONTENT = JSON.stringify({ instructions: [ctx.instructions], ...(a.model ? { model: a.model } : {}) })
-      args = ['--auto']
+      env.OPENCODE_CONFIG_CONTENT = JSON.stringify({ mcp:{workspace_memory:{type:'local',command:[ctx.memory.command,...ctx.memory.args]}}, instructions: [ctx.instructions], ...(a.model ? { model: a.model } : {}) })
+      args = terminalPermissions(preset.id, ctx.autoAuthorize)
     } else if (preset.id === 'claude') {
       if (/^claude:/.test(a.profile || '') && claude[a.profile.slice(7)]) Object.assign(env, claudeEnv(a.profile.slice(7)))
       args = [
+        '--mcp-config', JSON.stringify({mcpServers:{workspace_memory:ctx.memory}}),
         '--append-system-prompt', ctx.text + '\nShared memory: ' + ctx.memFile,
         '--add-dir', ctx.memDir,
-        '--permission-mode', 'acceptEdits',
+        ...terminalPermissions(preset.id, ctx.autoAuthorize),
         ...(a.model ? ['--model', a.model] : []),
       ]
     }
@@ -630,9 +646,12 @@ export function buildDesktop({
         return void team.remove(a.id)
       case 'reset':
         return void team.reset(a.id)
+      case 'authorization': return team.setAuthorization(a.enabled)
+      case 'economy': return void team.configureEconomy(a.settings)
       case 'chat': {
         const ag = team.agents.find((x) => x.id === a.id)
         assert(ag, 'Agent not found')
+        team.checkBudget(ag)
         if (ag.kind === 'terminal') {
           if (!team.ptys.has(ag.id)) {
             await ptyReady
@@ -668,9 +687,9 @@ export function buildDesktop({
         const coord = team.agents.find(x => x.id === 'coordinator')
         applyOptions(coord, a.options)
         assert(!coord.busy, 'The coordinator is busy')
-        assert(team.workers().length, 'No available workers. Check Board for account and model status.')
+        assert(team.agents.length === 1 || team.workers().length, 'No available workers. Check Board for account and model status.')
         assert(!team.agents.some(a => a.busy), 'Wait for active tasks before starting another goal')
-        team.plan(goal).catch(e => say(e.message))
+        team.plan(goal, !Object.values(a.options || {}).some(Boolean)).catch(e => say(e.message))
         return
       }
       case 'supervise': {
@@ -693,9 +712,18 @@ export function buildDesktop({
         await checking
         return void team.retry()
       case 'memory':
-        return { text: team.memory(typeof a.text === 'string' ? a.text : undefined) }
+        team.hub.importFile()
+        return { text: team.memory(typeof a.text === 'string' ? a.text : undefined,a.digest),digest:team.hub.digest }
+      case 'hub':
+        if(a.semantic) return {entries:await team.hub.semantic(a.q)}
+        return team.hub.view({q:String(a.q||'').slice(0,500),kind:String(a.kind||'')})
+      case 'memoryAction':
+        assert(['send','remember','acknowledge'].includes(a.action),'Unknown action')
+        return memoryCall(team,null,a.action,a.data)
       case 'diff':
         return team.diff(a.id)
+      case 'publish':
+        return { message: team.publish(a.run, a.branch) }
       case 'merge':
         return {
           merged: team.merge(

@@ -88,7 +88,7 @@ export const PLAN_SCHEMA = {
         additionalProperties: false,
         // Strict structured output: every property must also be in `required`.
         // Fields that do not apply are sent as empty strings / empty arrays.
-        required: ['id', 'title', 'detail', 'prompt', 'agent', 'role', 'needs'],
+        required: ['id', 'title', 'detail', 'prompt', 'agent', 'role', 'needs', 'files'],
         properties: {
           id: { type: 'string' },
           title: { type: 'string' },
@@ -97,6 +97,7 @@ export const PLAN_SCHEMA = {
           agent: { type: 'string' },
           role: { type: 'string' },
           needs: { type: 'array', items: { type: 'string' } },
+          files: { type: 'array', items: { type: 'string' } },
         },
       },
     },
@@ -117,11 +118,11 @@ export const SUPERVISE_SCHEMA = {
         type: 'object',
         additionalProperties: false,
         // Strict structured output: every property must also be in `required`.
-        required: ['type', 'task', 'agent', 'text', 'id', 'title', 'detail', 'prompt', 'role', 'needs'],
+        required: ['type', 'task', 'agent', 'text', 'id', 'title', 'detail', 'prompt', 'role', 'needs', 'files'],
         properties: {
           type: {
             type: 'string',
-            enum: ['message', 'answer', 'assign', 'add', 'retry', 'stop', 'note', 'report'],
+            enum: ['message', 'answer', 'assign', 'recruit', 'add', 'retry', 'stop', 'note', 'report'],
           },
           task: { type: 'string' },
           agent: { type: 'string' },
@@ -132,6 +133,7 @@ export const SUPERVISE_SCHEMA = {
           prompt: { type: 'string' },
           role: { type: 'string' },
           needs: { type: 'array', items: { type: 'string' } },
+          files: { type: 'array', items: { type: 'string' } },
         },
       },
     },
@@ -252,8 +254,10 @@ export function taskPrompt(t, a, o = {}) {
   if (meta.length) parts.push(meta.join('\n'))
   const results = (o.results || []).filter(Boolean)
   if (results.length) parts.push('Results from prerequisite tasks (already merged into your folder):\n' + results.join('\n'))
+  if (o.files?.length) parts.push('File reservations: ' + o.files.join(', '))
+  if (o.checkpoint) parts.push(o.checkpoint)
   if (o.handover) parts.push('Handover: ' + o.handover)
-  if (o.memory) parts.push('Shared memory: ' + o.memory + '. Read it first and append short notes for other agents.')
+  if (o.memory) parts.push('Shared memory: ' + o.memory + '. Use workspace_memory MCP for results and messages, or append a short Markdown note if unavailable.')
   parts.push(
     'Definition of done: the change is implemented and the relevant build/tests pass. ' +
       'Report what changed and how you tested it. If you are blocked or need a decision from the coordinator, ' +
@@ -325,14 +329,15 @@ export function superviseBriefing(o = {}) {
   lines.push(
     'Actions you may take:\n' +
       '- message: send a precise instruction or answer to one agent (agent, text).\n' +
+      '- recruit: create a worker for a queued task when existing workers cannot cover it (task, role). Up to three extra workers per board.\n' +
       '- assign: pin a task to one agent (task, agent; optional prompt to replace its instructions).\n' +
       '- add: create a follow-up task (title, detail or prompt, role, needs, optional id).\n' +
       '- retry: put a failed or paused task back in the queue (task).\n' +
       '- stop: cancel a task that should not continue (task).\n' +
       '- note: record a decision in team activity (text).\n' +
       '- report: tell the user something now (text).\n' +
-      'Rules: act only when it helps. Prefer 0–3 actions, never repeat an action you already took, and do not do the work yourself. ' +
-      'When the board is healthy, return an empty actions array. Every action object must include all required fields: use "" for fields that do not apply and [] for needs. ' +
+      'Resolve worker questions with concrete answers. For failures, diagnose and assign a corrective prompt or retry when safe. Respect cancellations and budget limits. Prefer 0–3 actions, never repeat an action you already took, and do not do the work yourself. ' +
+      'When the board is healthy, return an empty actions array. Every action object must include all required fields: use "" for fields that do not apply and [] for needs and files. Include exact relative files to change when adding tasks. ' +
       'Reply with JSON matching the schema.',
   )
   return lines.join('\n')

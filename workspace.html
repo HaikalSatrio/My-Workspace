@@ -872,6 +872,21 @@
       gap: 12px;
       margin-top: 16px;
     }
+    .cols .col {
+      min-width: 0;
+      background: #ffffff03;
+      border-radius: 10px;
+      padding: 12px 8px;
+      border-top: 2px solid var(--stage);
+      overflow-wrap: anywhere;
+    }
+    .cols .todo { --stage: #a5adc0 }
+    .cols .doing { --stage: #92baff }
+    .cols .done { --stage: #78d9bb }
+    .cols .failed { --stage: #ff9a91 }
+    .cols .col h5 { color: var(--stage); padding-left: 4px }
+    .cols .card > .muted { display: block; margin-top: 6px }
+    .cols .card small { display: block; color: var(--stage); margin-top: 8px }
     .col h5 {
       margin: 0 0 8px;
       font-size: 11.5px;
@@ -1291,6 +1306,15 @@
     }
     /* Shared pickers in the composer and settings */
     .dockbar { flex-wrap:wrap; row-gap:4px }
+    #tokenUsageReport { display:grid; gap:9px; min-width:0 }
+    .token-total strong { font-size:1.75rem; font-variant-numeric:tabular-nums }
+    #tokenUsageReport h3 { margin:8px 0 0; font-size:0.95rem }
+    .token-table { overflow-x:auto }
+    .token-table table { width:100%; border-collapse:collapse; white-space:nowrap }
+    .token-table th, .token-table td { padding:7px; text-align:left; border-bottom:1px solid #393939 }
+    .token-table th:nth-last-child(-n+4), .token-table td:nth-last-child(-n+4) {
+      text-align:right; font-variant-numeric:tabular-nums;
+    }
     .chip { max-width:100%; padding:0 8px; gap:5px; border:1px solid transparent }
     .chip::after { display:none }
     .chip:has([aria-expanded=true]) { background:#172a29; border-color:#31504c; color:var(--a) }
@@ -1352,6 +1376,22 @@
     .picker-list::-webkit-scrollbar-thumb { background:#56565c; border-radius:6px }
     dialog .fields { padding-inline:3px }
     .chip .pick-trigger:focus-visible { outline-offset:0 }
+    .memrow {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+    #hubSearch[hidden],#memKind[hidden],#semantic[hidden]{display:none}
+    #hubSearch,#memNav{margin:16px 0}
+    #memNav .chosen{border-color:var(--a);color:var(--a);background:#182826}
+    #memQuery,#memKind{padding:9px 12px;border-radius:8px;background:#101012;color:inherit;border:1px solid var(--line);font:inherit}
+    #memQuery{min-width:120px;flex:1}
+    .hubgrid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(210px,1fr);gap:24px}
+    .hubgrid aside{border-left:1px solid var(--line);padding-left:18px;overflow-wrap:anywhere}
+    .hubgrid aside b{font-size:13px}
+    #reservations{font:12px/1.5 var(--mono);color:var(--a);margin:12px 0 22px}
+    .memo{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    .memo b{font-size:14px}
+    .memo small{color:var(--a);display:block;margin:4px 0 9px}
+    .memoBody{font:13px/1.6 var(--mono);white-space:pre-wrap;color:#d0d0d6;max-height:260px;overflow:auto}
+    .memo .btn{font-size:12px;padding:4px 9px}
+    @media(max-width:820px){.hubgrid{grid-template-columns:1fr}.hubgrid aside{border:0;padding:0}}
   </style>
   <header>
     <div class="brand" id="brand"></div>
@@ -1733,6 +1773,29 @@
         '',
         true,
       )
+    }
+    let publishing = false
+    async function toggleAuthorization(button) {
+      const enabled = !d.team.autoAuthorize
+      button.disabled = true
+      try {
+        const result = await act('authorization', { enabled })
+        toast('Auto Authorize ' + (enabled ? 'ON' : 'OFF') +
+          (result.active ? ' · Restart ' + result.active + ' active terminal(s) to apply' : ' · Saved for this project'))
+      } finally {
+        button.disabled = false
+      }
+    }
+    async function publishBoard(button) {
+      if (publishing) return
+      publishing = button.disabled = true
+      button.textContent = 'Publishing...'
+      try {
+        toast((await act('publish', { run: d.team.board.run, branch: d.branch })).message)
+      } finally {
+        publishing = button.disabled = false
+        button.textContent = 'Merge & Push'
+      }
     }
     async function mergeAgents(id) {
       const who = id ? d.team.agents.find((x) => x.id === id).name : 'all agents'
@@ -2239,7 +2302,7 @@
       const p = b.progress || { total: 0, done: 0, doing: 0, todo: 0, failed: 0, percent: 0, active: [] }
       const liveOf = (id) => (p.active || []).find((x) => x.id === id)
       const col = (st, title) =>
-        '<div class="col"><h5>' + title + ' · ' + b.tasks.filter((t) => t.status === st).length + '</h5>' +
+        '<div class="col ' + st + '"><h5>' + title + ' · ' + b.tasks.filter((t) => t.status === st).length + '</h5>' +
         b.tasks
           .filter((t) => t.status === st)
           .map((t) => {
@@ -2251,6 +2314,8 @@
               (t.status === 'doing' || t.status === 'todo' ? '<div class="btns" style="margin-top:6px">' +
                 (t.status === 'doing' && a?.kind === 'terminal' ? '<button type="button" class="btn" onclick="act(\'done\',{task:\'' + attr(t.id) + '\'})">Mark done</button>' : '') +
                 '<button type="button" class="btn" onclick="cancelTask(\'' + attr(t.id) + '\')">Cancel</button></div>' : '') +
+              (t.commitRef ? '<small>Commit ' + esc(t.commitRef.slice(0,8)) + '</small>' : '') +
+              (t.repairs ? '<small>Auto repair ' + t.repairs + '/2</small>' : '') +
               (t.result ? '<div class="m sm">' + md(t.result) + '</div>' : t.status === 'todo' ? '<p>' + esc(t.prompt || t.detail) + '</p>' : '') + '</div>'
           })
           .join('') +
@@ -2266,7 +2331,7 @@
           (a.model ? ' · ' + esc(a.model) : '') + '</button>').join('') +
           '<button class="btn" onclick="act(\'refresh\')">Refresh</button></div>' +
         (b.goal
-          ? '<h2>' + esc(b.goal) + '</h2><p class="muted">' + (b.running ? 'Team is working' : b.finished ? 'Finished ' + new Date(b.finished).toLocaleTimeString('en-GB') : 'Stopped') +
+          ? '<h2>' + esc(b.goal) + '</h2><p class="muted">' + (b.running ? 'Coordinator active · ' + (b.rounds || 0) + ' reviews · ' + (b.recruited || 0) + ' extra workers' : b.finished ? 'Finished ' + new Date(b.finished).toLocaleTimeString('en-GB') : 'Stopped') +
               ' · ' + p.done + '/' + p.total + ' done · ' + p.doing + ' in progress · ' + p.todo + ' queued' + (p.failed ? ' · ' + p.failed + ' failed' : '') + '</p>' +
               '<div class="row" style="gap:10px"><span class="mtr" style="flex:1;max-width:420px"><b style="width:' + Math.min(100, p.percent || 0) + '%"></b></span><span class="muted">' + (p.percent || 0) + '%</span></div>' +
               (b.summary ? '<div class="m">' + md(b.summary) + '</div>' : '') +
@@ -2275,7 +2340,9 @@
               '<div class="btns">' + (b.running ? '<button type="button" class="btn" onclick="act(\'stop\')">' + ico('stop') + ' Stop team</button>' : '') +
               '<button type="button" class="btn" onclick="superviseTeam()">' + ico('refresh') + ' Ask coordinator for status</button>' +
               (!b.running && b.tasks.some((t) => t.status !== 'done') ? '<button type="button" class="btn" onclick="act(\'retry\')">' + ico('refresh') + ' Resume unfinished tasks</button>' : '') +
-              '<button type="button" class="btn primary" onclick="mergeAgents()" ' + (b.running ? 'disabled' : '') + '>' + ico('merge') + ' Merge all into project</button></div>' +
+              (b.publication ? '<span class="muted">' + esc(b.publication) + '</span>' : '') +
+              '<button type="button" class="btn primary" onclick="publishBoard(this)" ' + (publishing || b.running || !b.finished || !b.tasks.every(t => t.commitRef && t.status === 'done') ? 'disabled' : '') + '>' + ico('merge') + ' Merge &amp; Push to ' + esc(d.branch) + '</button>' +
+              '<button type="button" class="btn" onclick="mergeAgents()" ' + (b.running ? 'disabled' : '') + '>' + ico('merge') + ' Merge all into project</button></div>' +
               '<div class="cols">' + col('todo', 'Queued') + col('doing', 'In progress') + col('done', 'Done') + col('failed', 'Failed') + '</div>' +
               (asks.length ? '<div class="report"><b>Messages for the coordinator</b><div class="feed">' + asks.slice(0, 6).map((x) => '<div><b>' + esc(x.from) + '</b> <span class="muted">' + (x.task ? esc(x.task) + ' · ' : '') + new Date(x.at).toLocaleTimeString('en-GB') + (x.read ? ' · answered' : ' · waiting') + '</span>\n' + esc(x.text) + '</div>').join('') + '</div></div>' : '') +
               '<h3 style="margin-top:20px">Orchestrator activity</h3><div class="feed" id="orchlog">' + (log.length
@@ -2285,31 +2352,178 @@
           : '<div class="empty"><h1>No team tasks yet</h1><p>Write a goal in the box below with the <b>Team</b> target. The coordinator splits it into tasks; agents on different accounts and harnesses work on them in parallel and share notes through shared memory.</p></div>'),
       )
     }
+    let memTab = 'Notes', memData = {}, memReq = 0, memTimer
+    const kinds = ['project','knowledge','decision','contract','working','division','agent','global']
+    const person = id => id === 'user' ? 'You' : d.team.agents.find(a => a.id === id)?.name || id
+    const memTime = t => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
     function renderMemory() {
       const page = $('view').querySelector('.page')
       if (!page._mem) {
-        page.innerHTML =
-          '<div class="memwrap"><div><div class="row"><div><h2>Shared memory</h2><p class="muted">Read by every agent on every turn, across accounts and harnesses. Agents also write their findings here.</p></div><div class="btns" style="margin:0"><button type="button" class="btn" onclick="loadMemory(true)">' + ico('refresh') + ' Reload</button><button type="button" class="btn primary" onclick="saveMemory()">Save</button></div></div><textarea id="memText" spellcheck="false" oninput="memDirty=true"></textarea><p class="muted" id="memPath"></p></div><div><h2>Team activity</h2><div class="feed" id="feed"></div></div></div>'
         page._mem = true
-        loadMemory(true)
+        page.innerHTML = '<div class="memrow"><h2>Shared memory</h2><small class="muted" id="hubStatus"></small><span class="grow"></span><button class="btn" onclick="newMessage()">Message</button><button class="btn primary" onclick="writeNote()">+ New note</button></div>' +
+          '<div id="memNav" class="memrow"></div><div class="memrow" id="hubSearch"><input id="memQuery" type="search" placeholder="Search memory…" maxlength="500" oninput="searchSoon()"><select aria-label="Scope" id="memKind" onchange="loadHub()">' + option('','All scopes') + kinds.map(k=>option(k,k)).join('') + '</select><button class="btn" id="semantic" hidden onclick="loadHub(true)">Semantic search</button></div>' +
+          '<div class="hubgrid"><div id="memList"></div><aside><b>File reservations</b><div id="reservations"></div><b>Team activity</b><div class="feed" id="feed"></div></aside></div>'
+        memTab='Notes'
+        selectMemory(memTab)
       }
-      fill('memPath', esc(d.team.memFile))
-      fill('feed', d.team.activity.slice().reverse().map((x) => '<div><b>' + esc(x.agent) + '</b> <span class="muted">' + new Date(x.at).toLocaleTimeString('en-GB') + '</span>\n' + esc(x.text) + '</div>').join('') || '<p class="muted">No activity yet.</p>')
-      if (!memDirty && Date.now() - (loadMemory.t || 0) > 4000) loadMemory()
-    }
-    async function loadMemory(force) {
-      if (memDirty && !force) return
-      loadMemory.t = Date.now()
-      const v = await act('memory')
-      if ($('memText') && (force || !memDirty)) {
-        $('memText').value = v.text
-        memDirty = false
+      fill('feed', d.team.activity.slice(-15).reverse().map(x=>'<div><b>'+esc(x.agent)+'</b> · '+memTime(x.at)+'\n'+esc(x.text)+'</div>').join('')||'<p class="muted">No activity yet.</p>')
+      if(page.version!==d.team.memoryVersion) {
+        page.version=d.team.memoryVersion
+        if(memTab!=='Markdown')searchSoon()
       }
     }
-    async function saveMemory() {
-      await act('memory', { text: $('memText').value })
-      memDirty = false
-      toast('Shared memory saved')
+    function searchSoon(){
+      clearTimeout(memTimer)
+      memTimer=setTimeout(()=>loadHub(),180)
+    }
+    function selectMemory(name){
+      if(memDirty && !confirm('Discard unsaved Markdown changes?')) return
+      memDirty=false
+      memTab=name
+      clearTimeout(memTimer)
+      ++memReq
+      const tabs=['Notes','Messages','Checkpoints','History','Markdown']
+      fill('memNav',tabs.map(k=>'<button class="btn '+(name===k?'chosen':'')+'" data-section="'+k+'" onclick="selectMemory(this.dataset.section)">'+k+'</button>').join(''))
+      $('hubSearch').hidden=name==='Markdown'
+      $('memKind').hidden=name!=='Notes'
+      $('memQuery').value=''
+      $('memKind').value=''
+      if(name==='Markdown'){
+        fill('memList','<div class="memrow"><span class="muted">Legacy MEMORY.md</span><button class="btn" onclick="readLegacy()">Reload</button><button class="btn primary" onclick="saveMemory()">Save</button></div><textarea id="memText" disabled oninput="memDirty=true"></textarea>')
+        readLegacy()
+      } else {
+        fill('memList','<p class="muted">Loading…</p>')
+        loadHub()
+      }
+    }
+    async function readLegacy(){
+      if(memDirty&&!confirm('Discard unsaved changes?'))return
+      const field=$('memText')
+      const v=await act('memory')
+      if(!field?.isConnected)return
+      field.value=v.text
+      field.dataset.digest=v.digest
+      field.disabled=false
+      memDirty=false
+    }
+    async function saveMemory(){
+      const f=$('memText')
+      if(!f||f.disabled)return
+      const text=f.value
+      const v=await act('memory',{text,digest:f.dataset.digest})
+      f.dataset.digest=v.digest
+      memDirty=f.value!==text
+      toast('Markdown saved')
+    }
+    async function loadHub(semantic=false){
+      if(!$('memList')||memTab==='Markdown')return
+      const req=++memReq, q=$('memQuery').value.trim()
+      if(semantic&&!q)return toast('Enter a search phrase first.')
+      const v=await act('hub',{q,kind:$('memKind').value,semantic})
+      if(req!==memReq||!$('memList'))return
+      memData=semantic?{...memData,entries:v.entries}:v
+      const {entries,messages,history,checkpoints,locks}=memData
+      $('semantic').hidden=!memData.semantic||memTab!=='Notes'
+      $('hubStatus').textContent=d.team.memoryError || 'SQLite · '+messages.filter(m=>!m.ack).length+' pending'
+      fill('reservations',locks.map(l=>'<p>'+esc(l.file)+'<br><small>'+esc(person(l.agent))+' · '+esc(l.task)+'</small></p>').join('')||'<p class="muted">No files reserved</p>')
+      const rows=({Notes:entries,Messages:messages,Checkpoints:checkpoints,History:history})[memTab]||[]
+      const item=(title,info,body,action='')=>'<section class="memo"><div class="memrow"><b>'+esc(title)+'</b><span class="grow"></span>'+action+'</div><small>'+esc(info)+'</small><div class="memoBody">'+esc(body)+'</div></section>'
+      fill('memList',rows.map((r,i)=>{
+        if(memTab==='Messages')return item(r.sender+' → '+person(r.recipient),[memTime(r.at),['Normal','High','Urgent'][r.priority],r.task,r.ack===-1?'Routed':r.ack?'Acknowledged':'Pending'].filter(Boolean).join(' · '),r.body,!r.ack&&r.recipient==='user'?'<button class="btn" onclick="hubWrite(\'acknowledge\',{id:'+r.id+'})">Acknowledge</button>':'')
+        if(memTab==='Checkpoints')return item(r.task+' · '+r.title,[r.status,r.agent,memTime(r.at),r.ref?.slice(0,10)].filter(Boolean).join(' · '),r.body)
+        const old=memTab==='History'
+        const action=old&&r.version===r.current?'': '<button class="btn" onclick="writeNote('+i+')">'+(old?'Restore':'Edit')+'</button>'
+        return item(r.title,[r.kind, r.kind==='working'?'':person(r.owner),r.author,'v'+r.version,memTime(r.at)].filter(Boolean).join(' · '),r.body,action)
+      }).join('')||'<div class="empty"><h2>No '+memTab.toLowerCase()+' found</h2><p>Try a different search or add a note.</p></div>')
+    }
+    async function hubWrite(action,data){
+      await act('memoryAction',{action,data})
+      toast(action==='send'?'Message queued':action==='remember'?'Note saved':'Message acknowledged')
+      await loadHub()
+    }
+    function writeNote(i){
+      const history=memTab==='History'
+      const row=(history?memData.history:memData.entries)?.[i]
+      const fixed=row?' disabled':''
+      dialog(row?history?'Restore as a new version':'Edit note':'New note',
+        '<label>Scope</label><select name="kind" onchange="noteTarget(this.value)"'+fixed+'>'+kinds.map(k=>option(k,k,row?.kind)).join('')+'</select><div id="noteTarget"></div>'+
+        '<label>Title</label><input name="title" required maxlength="140" value="'+attr(row?.title||'')+'"'+fixed+'><label>Details</label><textarea required name="body" rows="8" maxlength="12000">'+esc(row?.body||'')+'</textarea>',
+        v=>hubWrite('remember',row?{kind:row.kind,owner:row.owner,title:row.title,version:row.current||row.version,body:v.body}:v))
+      if(!row)noteTarget('project')
+    }
+    function noteTarget(kind){
+      const list=kind==='division'?[...new Set(d.team.agents.map(a=>a.role))]:kind==='agent'?d.team.agents.map(a=>a.id):[]
+      $('noteTarget').innerHTML=list.length?'<label>Visible to</label><select name="owner">'+list.map(k=>option(k,person(k))).join('')+'</select>':kind==='global'?'<p class="muted">All projects can read this preference. Do not include secrets.</p>':''
+      syncPickers(modal)
+    }
+    function newMessage(){
+      dialog('Send message','<label>To</label><select name="to">'+d.team.agents.filter(a=>a.route?.reason!=='Manual terminal').map(a=>option(a.id,a.name)).join('')+'</select><label>Priority</label><select name="priority">'+['normal','high','urgent'].map(k=>option(k,k)).join('')+'</select><label>Task (optional)</label><input name="task" maxlength="100"><label>Message</label><textarea required name="body" maxlength="3000" rows="5"></textarea><p class="muted">Delivered through the inbox. Agents read it on their next turn or when checking messages.</p>',v=>hubWrite('send',v),'Send')
+    }
+    const tokenNumber = new Intl.NumberFormat('id-ID')
+    function openTokenUsage() {
+      dialog('Penggunaan Token',
+        '<div class="row"><label for="tokenPeriod">Periode</label>' +
+        '<select id="tokenPeriod" onchange="renderTokenUsage()">' +
+        '<option value="all">Semua waktu</option><option value="today">Hari ini</option></select></div>' +
+        '<div id="tokenUsageReport" aria-live="polite"></div>', null, '', true)
+      renderTokenUsage()
+    }
+    function renderTokenUsage() {
+      const report = $('tokenUsageReport')
+      if (!modal.open || !report || !d.team) return
+      const today = $('tokenPeriod').value === 'today'
+      const rows = today ? d.team.economy.rows : d.team.tokenHistory
+      const sum = (entries, key) => entries.reduce((n, row) => n + (row[key] || 0), 0)
+      const input = sum(rows, 'input'), output = sum(rows, 'output'), cached = sum(rows, 'cached')
+      const modelLabel = r => r.model || 'Model tidak diketahui'
+      const agentLabel = r => d.team.agents.find(a => a.id === r.id)?.name || r.name
+      function cells(values) {
+        return values.map(v => '<td>' + esc(typeof v === 'number' ? tokenNumber.format(v) : v) + '</td>').join('')
+      }
+      function table(headers, entries) {
+        return '<div class="token-table"><table><thead><tr>' +
+          [...headers, 'Input', 'Input cache', 'Output', 'Total'].map(h => '<th scope="col">' + h + '</th>').join('') +
+          '</tr></thead><tbody>' + entries.map(([labels, r]) =>
+            '<tr>' + cells([...labels, r.input, r.cached || 0, r.output, r.input + r.output]) + '</tr>').join('') +
+          '</tbody></table></div>'
+      }
+      const models = new Map()
+      for (const r of rows) {
+        const label = modelLabel(r)
+        const totals = models.get(label) || { input: 0, output: 0, cached: 0 }
+        totals.input += r.input
+        totals.output += r.output
+        totals.cached += r.cached || 0
+        models.set(label, totals)
+      }
+      const sorted = entries => entries.sort(([, a], [, b]) => b.input + b.output - a.input - a.output)
+      const details = sorted(rows.map(r => [[agentLabel(r), modelLabel(r), r.harness ? hname(r.harness) : '—', r.account || '—'], r]))
+      const terminals = d.team.agents.filter(a => a.kind === 'terminal').map(a => a.name)
+      const html = '<div class="token-total"><strong>' + tokenNumber.format(input + output) +
+        '</strong> token tercatat di proyek ini</div><div>Input ' + tokenNumber.format(input) +
+        ' · Output ' + tokenNumber.format(output) + ' · Input cache ' + tokenNumber.format(cached) + '</div>' +
+        '<small>Input cache sudah termasuk dalam input. Total berasal dari laporan penyedia. Riwayat lama dapat kehilangan rincian model atau cache.</small>' +
+        (terminals.length ? '<small>Terminal tanpa pelaporan token: ' + esc(terminals.join(', ')) + '.</small>' : '') +
+        (rows.length ? '<h3>Per model</h3>' + table(['Model'], sorted([...models].map(([label,r]) => [[label],r]))) +
+          '<h3>Per agen, model, dan akun</h3>' + table(['Agen', 'Model', 'Penyedia', 'Akun'], details)
+          : '<p>Belum ada pemakaian token yang tercatat pada periode ini.</p>')
+      if (report._html !== html) {
+        report._html = html
+        report.innerHTML = html
+      }
+    }
+    function tokenSettings() {
+      const e=d.team.economy
+      const total=e.rows.reduce((n,r)=>n+r.input+r.output,0)
+      dialog('Token settings',
+        '<label>Context mode<select name="mode">'+['Eco','Balanced','Maximum'].map(m=>option(m,m,e.mode)).join('')+'</select></label>'+
+        '<small>Optional context targets per turn ~500 / 1,500 / 4,000 tokens. Instructions, messages and checkpoints can exceed these estimates. Maximum keeps full planning.</small>'+
+        ['goal','agent','project'].map((key,i)=>'<label>'+['Team run','Each agent today','Project today'][i]+'<input type="number" min="0" step="1" required name="'+key+'" value="'+e[key]+'"></label>').join('')+
+        '<small>0 = unlimited. Limits checked between requests. Parallel work may exceed limits. Terminal and unreported usage excluded.</small>'+
+        '<b>Today · '+total.toLocaleString()+' tokens · Team run '+(d.team.board.spent||0).toLocaleString()+'</b>'+
+        '<small>Reported since tracking started. Cached input included. Team run counts all project activity while running.</small>'+
+        e.rows.map(r=>'<div>'+esc(r.name)+' · '+esc(r.account)+'<br><small>'+r.input+' in ('+r.cached+' cached) · '+r.output+' out</small></div>').join(''),
+        settings=>act('economy',{settings}))
     }
     function renderDock() {
       const f = $('dock')
@@ -2324,12 +2538,19 @@
           chip('optModel', 'cpu', 'Model', "setOpt('model',this.value)") +
           chip('optEffort', 'gauge', 'Effort', "setOpt('effort',this.value)") +
           chip('optSkill', 'spark', 'Skill', "setOpt('skill',this.value)") +
-          '<span class="grow"></span><span id="quota"></span><span id="hint"></span><span id="sendSlot"></span></div>'
+          '<button type="button" id="authBtn" class="btn" title="Automatically handle tool permissions in new Codex, Claude Code and OpenCode terminals for this project. Restricted actions may be denied. Login still required." onclick="toggleAuthorization(this)">Auto Authorize</button><button type="button" id="tokensBtn" class="btn" onclick="tokenSettings()">Tokens</button><button type="button" id="tokenUsageBtn" class="btn" onclick="openTokenUsage()">Penggunaan Token</button><span class="grow"></span><span id="quota"></span><span id="hint"></span><span id="sendSlot"></span></div>'
         f.onsubmit = submitDock
         f._built = true
       }
       const agents = d.team.agents
       if (target && !agents.some((a) => a.id === target)) target = ''
+      $('tokenUsageBtn').hidden = !Array.isArray(d.team.tokenHistory)
+      renderTokenUsage()
+      $('authBtn').textContent = 'Auto Authorize · ' + (d.team.autoAuthorize ? 'ON' : 'OFF')
+      $('authBtn').classList.toggle('primary', !!d.team.autoAuthorize)
+      $('authBtn').setAttribute('aria-pressed', String(!!d.team.autoAuthorize))
+      $('tokensBtn').hidden=!d.team.economy
+      $('tokensBtn').textContent='Tokens · '+(d.team.economy?.mode || 'Balanced')
       fill('target', option('', 'Team · coordinator + board', target) + agents.map((a) => option(a.id, (a.kind === 'terminal' ? '› ' : '') + a.name + (a.kind === 'terminal' ? ' (terminal)' : a.harness !== 'codex' ? ' · ' + hname(a.harness) : ''), target)).join(''))
       $('target').value = target
       $('chip-target').classList.toggle('set', !!target)
@@ -2389,6 +2610,8 @@
 
     // ---------- interaksi ----------
     function setTab(n) {
+      if(memDirty && n!==2 && !confirm('Discard unsaved Markdown changes?'))return
+      if(n!==2)memDirty=false
       tab = n
       zoom = ''
       render()
@@ -2690,6 +2913,8 @@
       online = true
       const next = JSON.parse(e.data)
       if (d && next.repo !== d.repo) {
+        memData = {}
+        ++memReq
         dropTerms(new Set())
         pendingOutput.clear()
         autoStarted.clear()

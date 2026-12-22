@@ -304,3 +304,39 @@ test('Stalled board asks the coordinator once and can be resumed by a new task',
   A.equal(team.board.running, false)
   A.match(team.board.error, /Paused/)
 })
+
+test('Board recruits, repairs failed checks and publishes completed snapshots once', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'board-'))
+  const repo = path.join(tmp, 'repo')
+  fs.mkdirSync(repo)
+  git(repo, 'init', '-q', '-b', 'main')
+  git(repo, '-c', 'user.name=T', '-c', 'user.email=t@e', 'commit', '--allow-empty', '-qm', 'init')
+  const remote = path.join(tmp, 'remote')
+  git(repo, 'init', '--bare', remote)
+  git(repo, 'remote', 'add', 'origin', remote)
+  const team = new Team({repo, home:path.join(tmp,'home'), changed(){}, clis:()=>[], readiness:()=>({ok:true}), superviseEvery:0})
+  t.after(()=>{ team.close(); fs.rmSync(tmp,{recursive:true,force:true}) })
+  team.agents.length = 2
+  let failed = false
+  team.turn = async (a,text,o={}) => {
+    if (o.schema === PLAN_SCHEMA) return {final: JSON.stringify({summary:'plan',tasks:['one','two'].map(id=>({id,title:id,detail:id,role:'Developer',files:[id],needs:[]}))})}
+    if (a.id === 'coordinator') return {final:'report'}
+    if (!failed) { failed=true; return {final:'FAILED: npm test'} }
+    const file = text.includes('Task one') ? 'one' : 'two'
+    fs.writeFileSync(path.join(team.treeOf(a),file),'ok')
+    return {final:'passed'}
+  }
+  await team.plan('two changes',false)
+  for(let i=0;i<200 && team.board.running;i++) await delay(20)
+  const b=team.board
+  A.equal(b.recruited,1)
+  A.equal(b.tasks[0].repairs,1)
+  A.ok(b.finished,JSON.stringify(b))
+  A.throws(()=>team.publish(b.run,'other'))
+  team.publish(b.run,'main')
+  const head=git(repo,'rev-parse','HEAD')
+  A.equal(git(remote,'rev-parse','refs/heads/main'),head)
+  A.equal(git(remote,'ls-tree','--name-only',head),'one\ntwo')
+  team.publish(b.run,'main')
+  A.equal(git(repo,'rev-parse','HEAD'),head)
+})
