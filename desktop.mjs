@@ -122,6 +122,8 @@ export function buildDesktop({
   claudeLogin = loginClaude,
   initial = '',
   openBrowser = false,
+  onOpenWindow = null,
+  disconnectGrace = 2000,
   // Penyesuaian shared memory (read/append/write) dan ritme pengawasan koordinator.
   memory = null,
   superviseEvery,
@@ -497,37 +499,73 @@ export function buildDesktop({
     })]).then(push)
   }
   const busy = () => !!team && (team.board.running || team.agents.some((a) => a.busy))
+  let disconnectTimer, shuttingDown = false
+  function showWindow() {
+    clearTimeout(disconnectTimer)
+    lastActivity = Date.now()
+    const url = origin + '/#' + token
+    if (onOpenWindow) return onOpenWindow(url)
+    const edge = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA']
+      .map((k) => path.join(process.env[k] || '.', 'Microsoft', 'Edge', 'Application', 'msedge.exe'))
+      .find((p) => fs.existsSync(p))
+    const child = spawn(edge || 'explorer.exe', edge ? ['--app=' + url, '--start-maximized'] : [url], {
+      stdio: 'ignore',
+      detached: true,
+      windowsHide: false,
+    })
+    child.on('error', () => console.log('Open in a local browser:', url))
+    child.unref()
+  }
   function project(name) {
-    assert(!busy(), 'Stop the agents that are working first.')
     const dir = rootOf(name)
-    if (dir === repo) return
+    if (dir === repo || (process.platform === 'win32' && dir.toLowerCase() === repo.toLowerCase())) return
+    assert(!busy(), 'Stop the agents that are working first.')
     git(dir, 'rev-parse', '--verify', 'HEAD')
-    const s = new Store(dir, dbDir)
-    team?.close()
-    store?.close()
+    let s
+    try {
+      s = new Store(dir, dbDir)
+    } catch (e) {
+      if (e.requestWindow?.()) return { reopened: true }
+      throw e
+    }
+    try {
+      team?.close()
+      store?.close()
+    } catch (e) {
+      s.close()
+      throw e
+    }
     store = s
     repo = dir
-    team = new Team({
-      repo,
-      home,
-      server,
-      acp,
-      terminal: terminalSpec,
-      spawnPty: (...x) => spawnPty(...x),
-      output: (id, data, reset) => { if (repo === dir) ptyOut(id, data, reset) },
-      ttyWait,
-      clis: () => catalog.terminals.filter((t) => t.agent),
-      accounts: usable,
-      readiness,
-      supportsModel: (n, a) => supports(byProfile[n], a),
-      usage: record,
-      changed: push,
-      memoryStore: memory,
-      superviseEvery,
-      superviseQuiet,
-      maxSuperviseRounds,
-      maxStalledRounds,
-    })
+    try {
+      team = new Team({
+        repo,
+        home,
+        server,
+        acp,
+        terminal: terminalSpec,
+        spawnPty: (...x) => spawnPty(...x),
+        output: (id, data, reset) => { if (repo === dir) ptyOut(id, data, reset) },
+        ttyWait,
+        clis: () => catalog.terminals.filter((t) => t.agent),
+        accounts: usable,
+        readiness,
+        supportsModel: (n, a) => supports(byProfile[n], a),
+        usage: record,
+        changed: push,
+        memoryStore: memory,
+        superviseEvery,
+        superviseQuiet,
+        maxSuperviseRounds,
+        maxStalledRounds,
+      })
+      if (openBrowser) store.acceptWindows(showWindow)
+    } catch (e) {
+      store.close()
+      store = team = null
+      repo = ''
+      throw e
+    }
     error = ''
     recent = [repo, ...recent.filter((x) => x !== repo)].slice(0, 12)
     fs.writeFileSync(recentFile, JSON.stringify(recent))
@@ -576,7 +614,7 @@ export function buildDesktop({
       case 'browse':
         return { path: await promptDir() }
       case 'project':
-        return void project(text(a.path, 1000))
+        return project(text(a.path, 1000))
       case 'refresh':
         reload()
         return void refresh()
@@ -754,16 +792,22 @@ export function buildDesktop({
   }
 
   function shutdown() {
+    if (shuttingDown) return
+    shuttingDown = true
+    clearTimeout(disconnectTimer)
     clearInterval(poller)
     loginChild?.kill()
     for (const c of clients) c.end()
-    team?.close()
-    for (const s of servers.values()) s.close?.()
-    for (const s of acps.values()) s.close?.()
-    store?.close()
-    store = null
-    server_.close()
-    server_.closeAllConnections()
+    try {
+      team?.close()
+      for (const s of servers.values()) s.close?.()
+      for (const s of acps.values()) s.close?.()
+    } finally {
+      store?.close()
+      store = null
+      server_.close()
+      server_.closeAllConnections()
+    }
   }
   const server_ = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -783,6 +827,7 @@ export function buildDesktop({
       req.url === '/events/' + token &&
       (!req.headers.origin || req.headers.origin === origin)
     ) {
+      clearTimeout(disconnectTimer)
       clients.add(res)
       res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
       res.write('data: ' + JSON.stringify(state()) + '\n\n')
@@ -790,6 +835,12 @@ export function buildDesktop({
       res.on('close', () => {
         clients.delete(res)
         lastActivity = Date.now()
+        if (openBrowser && !shuttingDown && !clients.size) {
+          clearTimeout(disconnectTimer)
+          disconnectTimer = setTimeout(() => {
+            if (!clients.size) shutdown()
+          }, disconnectGrace)
+        }
       })
       return
     }
@@ -837,24 +888,14 @@ export function buildDesktop({
         server_.listen(0, '127.0.0.1', () => {
           origin = 'http://127.0.0.1:' + server_.address().port
           const url = origin + '/#' + token
+          let reopened = false
           if (initial)
             try {
-              project(initial)
+              reopened = project(initial)?.reopened
             } catch (e) {
               error = e.message
             }
-          if (openBrowser) {
-            const edge = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA']
-              .map((k) => path.join(process.env[k] || '.', 'Microsoft', 'Edge', 'Application', 'msedge.exe'))
-              .find((p) => fs.existsSync(p))
-            const child = spawn(edge || 'explorer.exe', edge ? ['--app=' + url, '--start-maximized'] : [url], {
-              stdio: 'ignore',
-              detached: true,
-              windowsHide: false,
-            })
-            child.on('error', () => console.log('Open in a local browser:', url))
-            child.unref()
-          }
+          if (openBrowser && !reopened) showWindow()
           ok(url)
           setImmediate(refresh)
           poller = setInterval(() => {

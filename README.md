@@ -47,6 +47,12 @@ For development, run `npm install` and `npm start`. The UI is in English; the te
 5. On a completed board, **Merge & Push** integrates the recorded task commits and pushes the current branch to the same branch name on its upstream remote (default `origin`). It includes local commits already on that branch. Requires Git 2.38+ and a clean tracked working tree. Conflicts stop before the branch moves. If push fails, retry after resolving remote access or divergence. No force push.
 6. For local integration only, review changes per agent with **View changes**, then **Merge** or **Merge all into project**. A merge is aborted if it would conflict; your working tree must be clean of tracked changes.
 
+### QA and session controls
+
+QA cards start on demand for verification tasks or direct assignments. A QA terminal opened by the board stops when its task ends or when ten minutes pass after dispatch without a completion report. Terminals you open manually stay open until you stop them or close the workspace.
+
+Closing the last window pauses the board after a two-second reconnect period. Reopen the project and choose **Resume unfinished tasks** to continue. Opening an already active desktop project reconnects to its existing session.
+
 ### Coordinator
 
 - Writes a task-specific prompt and can assign a worker by name or role.
@@ -147,23 +153,20 @@ npm start
 npm test
 ```
 
-`npm test` runs 32 offline tests (`node --test tests/*.test.mjs`) using temporary Git repositories and fake Codex/ACP/PTY agents. No real models are called and nothing is published to GitHub.
+`npm test` runs offline tests (`node --test tests/*.test.mjs`) using temporary Git repositories and fake Codex/ACP/PTY agents. No real models are called and nothing is published to GitHub.
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module layout and data flow
-- [docs/ORCHESTRATOR.md](docs/ORCHESTRATOR.md) — coordinator, delegation, schemas, supervision, memory adapter
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — development, testing, launcher build, release process
 - [NOTICE](NOTICE) — third-party attributions
 
 Errors from the desktop launcher are logged to `%LOCALAPPDATA%\Astra\workspace-*.log`. Rebuild the launcher with `powershell -File launcher\build.ps1`.
 
+## Token settings
+
+Open **Project settings** in the sidebar and select **Token mode**. Each project starts with Balanced. Eco, Balanced, and Maximum target approximately 500, 1,500, and 4,000 additional context tokens, using an estimate of three characters per token. Prompts, skills, priority messages, checkpoints, and tool output can increase usage. Structured sessions skip context they have already received successfully. Workspace refreshes context periodically and when the session changes.
+
+Eco and Balanced can send a simple request like “Change the login button color to blue” directly to one available Frontend agent if you have not explicitly selected the Coordinator. Maximum uses the standard planning workflow. Merging still requires your approval.
+
+You can set optional limits per team goal, per agent per day, or per project per day. Set a limit to 0 for unlimited usage. Tracking begins when the feature is enabled and uses provider-reported usage, including cached input. While a team run is active, other activity in the same project also counts toward the project limit. Workspace checks limits before the next request. Concurrent requests can exceed a limit. Usage tracking requires provider reports and is unavailable for CLI terminals.
+
 ## License
 
-Copyright 2026 Haikal Satrio. Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled third-party components include GitHub CLI (MIT, `github/LICENSE`) and npm packages in `node_modules`.
-
-## Pengaturan token
-
-Buka **Tokens** di samping Skill. Balanced menjadi pilihan awal untuk setiap proyek. Eco, Balanced, dan Maximum menargetkan sekitar 500, 1.500, dan 4.000 token konteks tambahan dengan perkiraan tiga karakter per token. Prompt, skill, pesan penting, checkpoint, dan keluaran alat dapat menambah jumlah tersebut. Sesi terstruktur hanya melewati bagian yang sudah dikirim dengan sukses. Workspace menyegarkan konteks secara berkala dan saat sesi berubah.
-
-Eco dan Balanced bisa langsung mengirim perintah sederhana seperti “Ubah warna tombol login menjadi biru” ke satu agen Frontend yang siap jika opsi koordinator tidak dipilih secara eksplisit. Maximum memakai perencanaan biasa. Persetujuan merge tetap diperlukan.
-
-Batas opsional berlaku per tujuan tim, per agen per hari, atau per proyek per hari. Nilai 0 berarti tanpa batas. Penghitungan dimulai sejak fitur aktif dan memakai laporan penyedia, termasuk input cache. Selama tim berjalan, aktivitas proyek lain dalam proyek yang sama ikut dihitung. Batas diperiksa sebelum permintaan berikutnya. Permintaan paralel dapat melampaui batas. Terminal CLI dan penyedia yang tidak melaporkan token tidak dapat diukur.
+Copyright 2026 Haikal Satrio. Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled third-party components include GitHub CLI (MIT, `github/LICENSE`) and npm packages in `node_modules`.

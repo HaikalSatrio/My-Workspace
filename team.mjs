@@ -40,6 +40,9 @@ const slug = (s) =>
     .replace(/^-|-$/g, '')
     .slice(0, 24) || 'agent'
 
+const qaRole = value => /\b(?:qa|quality assurance|tester)\b|^(testing|verification)$/i.test(value || '')
+const isQA = a => a.id !== 'coordinator' && (qaRole(a.role) || qaRole(a.name))
+
 export const workerRoles = [
   'Engineering',
   'Frontend',
@@ -128,7 +131,7 @@ export class Team {
       if (a.status === 'working') a.status = 'idle'
       if (a.kind === 'terminal') a.status = 'stopped'
     }
-    for (const t of this.board.tasks) if (t.status === 'doing') t.status = 'todo'
+    this.pauseBoard()
     this.board.running = false
     this.board.finishing = false
     if (!this.agents.some((a) => a.id === 'coordinator'))
@@ -179,7 +182,24 @@ export class Team {
     }
   }
   // ---------- persistensi ----------
+  pauseBoard() {
+    const b = this.board
+    if (!b.running && !b.finishing && !b.tasks.some(t => t.status === 'doing')) return
+    b.running = b.finishing = false
+    b.stopped = true
+    b.paused = true
+    for (const t of b.tasks) {
+      if (t.status !== 'doing') continue
+      t.status = 'todo'
+      t.cancelled = false
+      t.attempts = []
+      if (t.agent && this.agents.some(a => a.id === t.agent)) t.agentPin = t.agent
+    }
+    for (const a of this.agents) if (a.kind === 'terminal') a.auto = false
+    this.logOrch('Workspace closed. Unfinished tasks paused.', 'pause')
+  }
   save() {
+    if (this.closed) return
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.flush(), 400)
     this.changed()
@@ -203,6 +223,7 @@ export class Team {
         const { queue, items, acpOptions, inbox, ...a } = ag
         return {
           ...a,
+          auto: isQA(ag) ? false : ag.auto,
           route: this.readiness(ag),
           live: this.ptys.has(ag.id),
           queued: queue.length,
@@ -1091,6 +1112,7 @@ export class Team {
           'Team goal from the user:\n' + goal +
             '\n\nStudy the project as needed (read-only), then split the goal into tasks that the following agents can work on in parallel:\n' +
             workers.map((w) => '- ' + w.name + ' (role ' + w.role + ', harness ' + w.harness + (w.model ? ' · ' + w.model : '') + ')' + (w.brief ? ': ' + clip(w.brief, 200) : '')).join('\n') +
+            '\nHave each implementer run focused checks. Use QA only for explicit requests or necessary independent verification. Combine checks into one final QA task after its prerequisites. Do not schedule routine or repeated QA passes.' +
             '\nUse a role from the list above, or add "agent" with an exact worker name to pin a task to a specific worker (especially when the user names a specific agent). Tasks that change the same files should be combined or ordered through "needs" (ids of prerequisite tasks). Create 1–' +
             Math.max(2, workers.length * 2) +
             ' tasks. For each task give a clear detail (files/area, done criteria, how to test) and, when useful, a ready-to-send "prompt" that the assigned agent will receive verbatim as its instructions. List exact relative paths to edit in files (use forward slashes, [] when unknown or read-only). Use short ids such as t1, t2. summary: a short plan for the user. Write title, detail, prompt and summary in the same language as the user\'s goal. Output JSON matching the schema. Every task object must include all required fields: use "" for "prompt" or "agent" when they do not apply, and [] for "needs" when there are no prerequisites.',
@@ -1164,12 +1186,18 @@ export class Team {
     return worker
   }
   workers(task) {
-    return this.agents.filter(a => a.id !== 'coordinator' && !task?.attempts?.includes(a.id) && this.readiness(a).ok)
+    return this.agents.filter(a => a.id !== 'coordinator' && !task?.attempts?.includes(a.id) &&
+      (!task || !isQA(a) || task.agentPin === a.id || qaRole(task.role)) &&
+      this.readiness(a).ok)
   }
   pick(task, busy) {
     const free = this.workers(task).filter(a => !limitReason(this,a) && !a.busy && !busy.has(a.id))
     // Tugas yang dipatok koordinator hanya jatuh ke agen itu (menunggu bila sibuk).
     if (task.agentPin) return free.find((x) => x.id === task.agentPin)
+    if (qaRole(task.role)) {
+      const qa = free.find(isQA)
+      if (qa) return qa
+    }
     return (
       free.find((x) => x.role.toLowerCase() === task.role.toLowerCase()) ||
       free.find((x) => x.name.toLowerCase() === task.role.toLowerCase()) ||
@@ -1225,6 +1253,7 @@ export class Team {
     return {files, digest:hash(diff), head:t.startHead, agent:a.id}
   }
   failed(t, a, e) {
+    if (this.closed) return
     if (t.cancelled) {
       t.status = 'failed'
       t.result = t.result || 'Cancelled by the coordinator'
@@ -1376,6 +1405,7 @@ export class Team {
       t.handover = ''
       t.result = ''
     }
+    this.board.paused = false
     this.board.stopped = false
     this.board.running = true
     this.board.error = ''
@@ -1938,6 +1968,7 @@ export class Team {
   }
   // Tugas papan untuk kartu CLI: tempel tugas ke TUI, tunggu baris "DONE <id>" di shared memory.
   async workCli(t, a) {
+    let qaTerminal, qaTimer
     t.status = 'doing'
     t.agent = a.id
     t.started = now()
@@ -1948,11 +1979,18 @@ export class Team {
       this.prepare(t, a)
       const fresh = !this.ptys.has(a.id)
       if (fresh) this.openTerm(a.id, 120, 32)
+      if (fresh && isQA(a)) qaTerminal = this.ptys.get(a.id)
       await this.settle(a.id, fresh, t)
       assert(this.board.running && t.status === 'doing' && this.ptys.has(a.id), 'Team or terminal stopped')
       const key = t.id + '-' + randomUUID().slice(0, 8)
       const offset = this.memoryStore ? this.memoryText().length : fs.statSync(this.memFile).size
       const done = new Promise((resolve, reject) => this.waits.set(t.id, { resolve, reject, agent: a, offset, key, started: now() }))
+      if (qaTerminal) {
+        const wait = this.waits.get(t.id)
+        qaTimer = setTimeout(() => {
+          wait.reject(Object.assign(Error('QA timed out without a completion report. Review the checks before resuming.'), {kind: 'timeout'}))
+        }, this.qaTimeoutMs ?? 10 * 60000)
+      }
       this.watch()
       const pending = this.takeInbox(a)
       this.paste(
@@ -1973,6 +2011,8 @@ export class Team {
       this.failed(t, a, e)
     } finally {
       this.waits.delete(t.id)
+      clearTimeout(qaTimer)
+      if (qaTerminal && this.ptys.get(a.id) === qaTerminal) this.killTerm(a.id)
       a.busy = false
       t.ended = now()
       this.recordResult(t,a)
@@ -2064,6 +2104,8 @@ export class Team {
     clearTimeout(this.superviseTimer)
     if (this.closed) return
     this.closed = true
+    clearTimeout(this.timer)
+    this.pauseBoard()
     this.bridge.close()
     clearInterval(this.watcher)
     for (const id of [...this.ptys.keys()]) this.killTerm(id, false)

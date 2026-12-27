@@ -100,3 +100,38 @@ test('Authorization is saved per project and can be revoked', t => {
     A.equal(JSON.parse(fs.readFileSync(team.file,'utf8')).autoAuthorize,enabled)
   }
 })
+
+test('QA stays off until a verification task or direct assignment', t => {
+  const team = setup(t)
+  const qa = team.agents.find(a => a.role === 'QA')
+  Object.assign(qa, {kind:'terminal', auto:true})
+  A.equal(team.view().agents.find(a => a.id === qa.id).auto, false)
+  const busy = new Set(team.agents.filter(a => a !== qa).map(a => a.id))
+  A.equal(team.pick({role:'Engineering'}, busy), undefined)
+  A.equal(team.pick({role:'QA'}, busy), qa)
+  A.equal(team.pick({role:'Engineering',agentPin:qa.id}, busy), qa)
+})
+
+for (const mode of ['automatic', 'manual', 'timeout']) {
+  test('QA terminal lifecycle: ' + mode, async t => {
+    const team = setup(t)
+    const qa = team.agents.find(a => a.role === 'QA')
+    qa.kind = 'terminal'
+    const task = {id:'qa1',role:'QA',title:'Check',needs:[],attempts:[qa.id]}
+    team.board.tasks = [task]
+    team.board.running = true
+    team.qaTimeoutMs = 25
+    team.openTerm = id => team.ptys.set(id,{buf:'',proc:{kill(){}}})
+    if (mode === 'manual') team.openTerm(qa.id)
+    for (const name of ['schedule','prepare','settle','watch','verifyFiles','recordResult','commit']) team[name] = () => {}
+    team.promptFor = team.context = () => ''
+    team.paste = () => {
+      if (mode !== 'timeout') team.waits.get(task.id).resolve('Checks passed')
+    }
+    await team.workCli(task,qa)
+    A.equal(team.ptys.has(qa.id), mode === 'manual')
+    A.equal(task.status, mode === 'timeout' ? 'failed' : 'done')
+    if (mode === 'timeout') A.match(task.result,/timed out/)
+    A.equal(team.waits.size,0)
+  })
+}

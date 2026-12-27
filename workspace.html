@@ -1305,7 +1305,37 @@
       }
     }
     /* Shared pickers in the composer and settings */
-    .dockbar { flex-wrap:wrap; row-gap:4px }
+    #dock { container-type:inline-size }
+    #dock .dockbar { flex-wrap:nowrap; gap:4px }
+    #dock .chip { min-width:0; flex:0 1 auto }
+    #chip-target { color:var(--text); background:#ffffff08 }
+    #sendSlot { display:flex; flex:none; margin-left:auto }
+    #hint { flex:none; max-width:22%; margin-left:auto; overflow:hidden; text-overflow:ellipsis }
+    #hint + #sendSlot { margin-left:0 }
+    @media (max-width:1100px) { #hint + #sendSlot { margin-left:auto } }
+    #side > * { flex-shrink:0 }
+    .project-settings { border-block:1px solid var(--line); margin:10px 0 3px; padding-bottom:7px }
+    .project-settings .item { font-size:13px; min-height:34px }
+    .project-settings em { color:var(--muted); font-size:12px; font-family:inherit }
+    #authBtn::after {
+      content:''; margin-left:auto; flex:none; width:28px; height:16px; border-radius:10px;
+      background:radial-gradient(circle at 8px 50%, #ddd 5px, transparent 5.5px) #404046;
+    }
+    #authBtn[aria-pressed=true]::after {
+      background:radial-gradient(circle at 20px 50%, #102725 5px, transparent 5.5px) var(--a);
+    }
+    .project-settings #quota:not(:empty) { display:flex; margin:4px 10px; color:var(--muted) }
+    #quota .mtr { flex:none }
+    #quota .quota-name { overflow:hidden; text-overflow:ellipsis }
+    @container (max-width:740px) {
+      #dock .chip:not(#chip-target):not(#chip-optModel) { flex:0 0 32px; justify-content:center }
+      .chip:not(#chip-target):not(#chip-optModel) .pick-trigger { position:absolute; inset:0; max-width:none; width:100%; opacity:0 }
+      #dock .chip:focus-within { outline:1px solid var(--a) }
+    }
+    @container (max-width:460px) {
+      #dock #chip-optModel { flex:0 0 32px; justify-content:center }
+      #chip-optModel .pick-trigger { position:absolute; inset:0; max-width:none; width:100%; opacity:0 }
+    }
     #tokenUsageReport { display:grid; gap:9px; min-width:0 }
     .token-total strong { font-size:1.75rem; font-variant-numeric:tabular-nums }
     #tokenUsageReport h3 { margin:8px 0 0; font-size:0.95rem }
@@ -1418,6 +1448,8 @@
       more: 'M5 12h.01M12 12h.01M19 12h.01',
       folder: 'M2 6a1 1 0 0 1 1-1h6l2 2h10a1 1 0 0 1 1 1v11H2z',
       term: 'M3 4h18v16H3zM7 9l3 3-3 3m5 0h5',
+      shield: 'M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 11l3 3 5-5',
+      chart: 'M4 20V10m8 10V4m8 16v-7',
       gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',
       git: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
       merge: 'M6 3v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9a9 9 0 0 0 9 9',
@@ -1476,6 +1508,7 @@
       if (!res.ok) throw Error('Session expired. Reopen Workspace.')
       const data = await res.json()
       if (data.error) throw Error(data.error)
+      if (op === 'project' && data.reopened) toast('Opening the existing Workspace session')
       return data
     }
     addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Action failed'))
@@ -1594,7 +1627,7 @@
         'Open Git project',
         '<p>Pick a project folder that has at least one commit. Agents work in separate worktrees; your project only changes when you click Merge.</p><button type="button" class="btn" onclick="browse()">' + ico('folder') + ' Choose folder…</button><input required name="path" id="path" placeholder="D:\\Projects\\shop" style="margin-top:12px">',
         async (v) => {
-          await act('project', v)
+          if ((await act('project', v)).reopened) return
           zoom = ''
           tab = 0
         },
@@ -1834,7 +1867,12 @@
         '<div class="row"><h4>Projects</h4>' + btn('plus', 'Open project', 'openProject()') + '</div>' +
           d.recent.map((p, i) => '<button type="button" class="item ' + (p === d.repo ? 'on' : '') + '" title="' + attr(p) + '" onclick="act(\'project\',{path:d.recent[' + i + ']})">' + ico('folder') + '<span>' + esc(short(p)) + '</span></button>').join('') +
           (d.repo
-            ? '<div class="row"><h4>Team</h4>' + btn('plus', 'Add agent', 'agentDialog()') + '</div>' +
+            ? '<section class="project-settings" aria-label="Project settings"><h4>Project settings</h4>' +
+              '<button type="button" id="authBtn" onclick="toggleAuthorization(this)" class="item" aria-pressed="' + !!d.team.autoAuthorize + '" title="Automatically handle permissions for new project terminals. Restricted actions may be denied.">' + ico('shield') + '<span>Auto Authorize</span></button>' +
+              (d.team.economy ? '<button type="button" class="item" onclick="tokenSettings()">' + ico('gauge') + '<span>Token mode</span><em>' + esc(d.team.economy.mode || 'Balanced') + '</em></button>' : '') +
+              (Array.isArray(d.team.tokenHistory) ? '<button type="button" class="item" onclick="openTokenUsage()">' + ico('chart') + '<span>Token usage</span></button>' : '') +
+              '<div id="quota"></div></section>' +
+              '<div class="row"><h4>Team</h4>' + btn('plus', 'Add agent', 'agentDialog()') + '</div>' +
               agents.map((a) => '<button type="button" class="item" onclick="focusAgent(\'' + a.id + '\')"><span class="dot ' + (a.kind === 'terminal' ? (a.live ? 'working' : '') : a.status) + '"></span><span>' + esc(a.name) + '</span><em>' + esc(a.kind === 'terminal' ? hname(a.harness) : a.harness !== 'codex' ? hname(a.harness) : a.profile ? label(a.profile) : a.threadProfile ? label(a.threadProfile) : 'auto') + '</em></button>').join('')
             : '') +
           '<div class="row"><h4>Accounts</h4>' + btn('plus', 'Manage accounts', 'accounts()') + '</div>' +
@@ -2331,7 +2369,7 @@
           (a.model ? ' · ' + esc(a.model) : '') + '</button>').join('') +
           '<button class="btn" onclick="act(\'refresh\')">Refresh</button></div>' +
         (b.goal
-          ? '<h2>' + esc(b.goal) + '</h2><p class="muted">' + (b.running ? 'Coordinator active · ' + (b.rounds || 0) + ' reviews · ' + (b.recruited || 0) + ' extra workers' : b.finished ? 'Finished ' + new Date(b.finished).toLocaleTimeString('en-GB') : 'Stopped') +
+          ? '<h2>' + esc(b.goal) + '</h2><p class="muted">' + (b.running ? 'Coordinator active · ' + (b.rounds || 0) + ' reviews · ' + (b.recruited || 0) + ' extra workers' : b.paused ? 'Paused · Resume unfinished tasks to continue' : b.finished ? 'Finished ' + new Date(b.finished).toLocaleTimeString('en-GB') : 'Stopped') +
               ' · ' + p.done + '/' + p.total + ' done · ' + p.doing + ' in progress · ' + p.todo + ' queued' + (p.failed ? ' · ' + p.failed + ' failed' : '') + '</p>' +
               '<div class="row" style="gap:10px"><span class="mtr" style="flex:1;max-width:420px"><b style="width:' + Math.min(100, p.percent || 0) + '%"></b></span><span class="muted">' + (p.percent || 0) + '%</span></div>' +
               (b.summary ? '<div class="m">' + md(b.summary) + '</div>' : '') +
@@ -2538,20 +2576,14 @@
           chip('optModel', 'cpu', 'Model', "setOpt('model',this.value)") +
           chip('optEffort', 'gauge', 'Effort', "setOpt('effort',this.value)") +
           chip('optSkill', 'spark', 'Skill', "setOpt('skill',this.value)") +
-          '<button type="button" id="authBtn" class="btn" title="Automatically handle tool permissions in new Codex, Claude Code and OpenCode terminals for this project. Restricted actions may be denied. Login still required." onclick="toggleAuthorization(this)">Auto Authorize</button><button type="button" id="tokensBtn" class="btn" onclick="tokenSettings()">Tokens</button><button type="button" id="tokenUsageBtn" class="btn" onclick="openTokenUsage()">Penggunaan Token</button><span class="grow"></span><span id="quota"></span><span id="hint"></span><span id="sendSlot"></span></div>'
+          '<span id="hint"></span><span id="sendSlot"></span></div>'
         f.onsubmit = submitDock
         f._built = true
       }
       const agents = d.team.agents
       if (target && !agents.some((a) => a.id === target)) target = ''
-      $('tokenUsageBtn').hidden = !Array.isArray(d.team.tokenHistory)
       renderTokenUsage()
-      $('authBtn').textContent = 'Auto Authorize · ' + (d.team.autoAuthorize ? 'ON' : 'OFF')
-      $('authBtn').classList.toggle('primary', !!d.team.autoAuthorize)
-      $('authBtn').setAttribute('aria-pressed', String(!!d.team.autoAuthorize))
-      $('tokensBtn').hidden=!d.team.economy
-      $('tokensBtn').textContent='Tokens · '+(d.team.economy?.mode || 'Balanced')
-      fill('target', option('', 'Team · coordinator + board', target) + agents.map((a) => option(a.id, (a.kind === 'terminal' ? '› ' : '') + a.name + (a.kind === 'terminal' ? ' (terminal)' : a.harness !== 'codex' ? ' · ' + hname(a.harness) : ''), target)).join(''))
+      fill('target', option('', 'Team', target) + agents.map((a) => option(a.id, (a.kind === 'terminal' ? '› ' : '') + a.name + (a.kind === 'terminal' ? ' (terminal)' : a.harness !== 'codex' ? ' · ' + hname(a.harness) : ''), target)).join(''))
       $('target').value = target
       $('chip-target').classList.toggle('set', !!target)
       const tgt = agents.find(a => a.id === target)
@@ -2564,9 +2596,9 @@
       if (opts.model && choices.length && !choices.some(m => m.id === opts.model)) opts.model = opts.effort = ''
       if (opts.profile && !Object.hasOwn(d.profiles, opts.profile)) opts.profile = ''
       if (opts.skill && !d.skills.some((s) => s.id === opts.skill)) opts.skill = ''
-      fill('optProfile', option('', target ? 'Agent account' : 'Coordinator account', opts.profile) + Object.entries(d.profiles).map(([n, ok]) => option(n, label(n) + (ok ? '' : ' · not signed in'), opts.profile)).join(''))
-      fill('optModel', option('', target ? 'Agent model' : 'Coordinator model', opts.model) + choices.map((m) => option(m.id, m.name, opts.model)).join(''))
-      fill('optEffort', option('', 'Agent effort', opts.effort) + effortList(opts.model || (!opts.profile ? owner?.model : ''), profile).map((e) => option(e, e[0].toUpperCase() + e.slice(1), opts.effort)).join(''))
+      fill('optProfile', option('', 'Account', opts.profile) + Object.entries(d.profiles).map(([n, ok]) => option(n, label(n) + (ok ? '' : ' · not signed in'), opts.profile)).join(''))
+      fill('optModel', option('', 'Model', opts.model) + choices.map((m) => option(m.id, m.name, opts.model)).join(''))
+      fill('optEffort', option('', 'Effort', opts.effort) + effortList(opts.model || (!opts.profile ? owner?.model : ''), profile).map((e) => option(e, e[0].toUpperCase() + e.slice(1), opts.effort)).join(''))
       fill('optSkill', option('', 'No skill', opts.skill) + d.skills.map((s) => option(s.id, s.name, opts.skill)).join(''))
       for (const k of ['profile', 'model', 'effort', 'skill']) {
         const id = 'opt' + k[0].toUpperCase() + k.slice(1)
@@ -2574,7 +2606,7 @@
         $('chip-' + id).classList.toggle('set', !!opts[k])
       }
       syncPickers(f)
-      $('prompt').placeholder = tgt?.kind === 'terminal' ? 'Type for terminal ' + tgt.name + ' (sent with Enter)…' : tgt ? 'Ask ' + tgt.name + ' to do something…' : d.team.board.running ? 'Steer the coordinator: question, new priority, or a change of plan…' : 'Goal for the team. The coordinator splits it across agents working in parallel…'
+      $('prompt').placeholder = tgt?.kind === 'terminal' ? 'Type for terminal ' + tgt.name + ' (sent with Enter)…' : tgt ? 'Ask ' + tgt.name + ' to do something…' : d.team.board.running ? 'Steer the coordinator: question, new priority, or a change of plan…' : 'What should the team work on?'
       const stop = tgt ? tgt.busy : d.team.board.running
       fill('sendSlot', stop ? '<button type="button" class="send stop" title="Stop" onclick="act(\'stop\',' + (tgt ? "{id:'" + tgt.id + "'}" : '{}') + ')">' + ico('stop') + '</button>' : '<button class="send" title="Send (Enter)">' + ico('up') + '</button>')
       const working = agents.filter((a) => a.busy).length
@@ -2582,7 +2614,7 @@
       fill('hint', tp && tp.total ? tp.done + '/' + tp.total + ' done' + (tp.doing ? ' · ' + tp.doing + ' working' : '') : working ? working + ' working' : agents.filter(a => a.id !== 'coordinator' && a.route?.ok).length + ' available workers')
       const acct = opts.profile || owner?.profile || owner?.threadProfile || Object.keys(d.profiles).find((n) => d.profiles[n] && !d.limits[n]?.reached) || Object.keys(d.profiles)[0]
       const lim = codex && d.limits[acct]?.primary
-      fill('quota', lim ? '<span class="mtr ' + heat(lim.used) + '"><b style="width:' + Math.min(100, lim.used) + '%"></b></span>' + esc(label(acct)) + ' · ' + winName(lim.minutes) + ' ' + Math.round(lim.used) + '%' : '')
+      fill('quota', lim ? '<span class="mtr ' + heat(lim.used) + '"><b style="width:' + Math.min(100, lim.used) + '%"></b></span><span class="quota-name">' + esc(label(acct)) + '</span> · ' + winName(lim.minutes) + ' ' + Math.round(lim.used) + '%' : '')
     }
     function render() {
       if (!d) return
