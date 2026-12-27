@@ -42,7 +42,27 @@ const promptDir = () =>
         '-NoProfile',
         '-STA',
         '-Command',
-        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='Choose a Git repository for Workspace'; if($d.ShowDialog() -eq 'OK'){[Console]::Write($d.SelectedPath)}",
+        `$ErrorActionPreference = 'Stop'
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        Add-Type -AssemblyName System.Windows.Forms
+        $owner = New-Object System.Windows.Forms.Form
+        $d = New-Object System.Windows.Forms.FolderBrowserDialog
+        try {
+          $owner.ShowInTaskbar = $false
+          $owner.FormBorderStyle = 'None'
+          $owner.Opacity = 0
+          $owner.StartPosition = 'Manual'
+          $screen = [Windows.Forms.Screen]::FromPoint([Windows.Forms.Cursor]::Position).WorkingArea
+          $owner.SetBounds($screen.Left + $screen.Width / 2, $screen.Top + $screen.Height / 2, 1, 1)
+          $owner.TopMost = $true
+          $owner.Show()
+          $owner.Activate()
+          $d.Description = 'Choose a Git repository for Workspace'
+          if ($d.ShowDialog($owner) -eq 'OK') { [Console]::Write($d.SelectedPath) }
+        } finally {
+          $d.Dispose()
+          $owner.Dispose()
+        }`,
       ],
       { windowsHide: true },
     )
